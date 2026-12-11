@@ -9,7 +9,8 @@ import { DRAGON_IMG } from '../art/dragon.js';
 import { spr } from '../art/sprites.js';
 import { hoardImage } from '../art/hoard.js';
 import { game } from './state.js';
-import { clawPos, moundH, comboMul } from './round.js';
+import { clawPos, moundH, comboMul, clawInterval } from './round.js';
+import { BALANCE as B } from '../config/balance.js';
 
 const { W, H, HOARD_X: HX, HOARD_Y: HY } = VIEW;
 
@@ -93,6 +94,19 @@ const drawFx = f => {
   } else if (f.k === 'stab') {
     ctx.fillStyle = `rgba(255,240,240,${1 - k})`; ctx.fillRect(f.x - 1, f.y - 20 * k - 6, 2, 10);
     ctx.fillStyle = `rgba(224,72,88,${1 - k})`; ctx.fillRect(f.x - 4, f.y - 20 * k - 8, 8, 2);
+  } else if (f.k === 'gust') {
+    ctx.strokeStyle = `rgba(160,210,255,${1 - k})`; ctx.lineWidth = 2; ctx.beginPath();
+    const r = f.r * (0.4 + k); ctx.ellipse(f.x, f.y, r, r / 1.3, 0, 0, 7); ctx.stroke();
+  } else if (f.k === 'breath') {
+    const a = 1 - k, band = B.tech.breathBand;
+    for (let x = 0; x < W; x += 3) {
+      const h = band * (0.6 + 0.4 * Math.sin(x * 0.4 + game.tm * 50));
+      ctx.fillStyle = `rgba(255,${120 + (x % 9) * 12},40,${0.8 * a})`; ctx.fillRect(x, f.y - h, 3, h * 2);
+    }
+    ctx.fillStyle = `rgba(255,240,160,${a})`; ctx.fillRect(0, f.y - 2, W, 4);
+  } else if (f.k === 'roar') {
+    ctx.strokeStyle = `rgba(255,107,90,${1 - k})`; ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(135, 120, 40 + k * 200 + i * 20, (40 + k * 200 + i * 20) * 0.6, 0, 0, 7); ctx.stroke(); }
   } else if (f.k === 'sweep') {
     const x = (f.t / 0.4) * W * 1.4 - 40;
     ctx.fillStyle = 'rgba(194,58,78,.35)'; ctx.fillRect(x - 30, 220, 30, H - 220);
@@ -103,8 +117,9 @@ const drawFx = f => {
 // 발톱: 공중에 떠 있다가 주기 끝 18%에 내려찍는다. 직전엔 그림자가 진해지고 테두리가 붉어진다.
 const drawClaws = () => {
   const { R, st, tm } = game;
+  const iv = clawInterval();
   for (let i = 0; i < st.claws; i++) {
-    const q = clawPos(i), pr = Math.max(0, R.ct[i]) / st.iv;
+    const q = clawPos(i), pr = Math.min(1, Math.max(0, R.ct[i]) / iv);
     const lift = pr < 0.82 ? 18 + Math.sin(tm * 5 + i) * 2 : 18 * (1 - (pr - 0.82) / 0.18);
     const x = Math.round(q.x), y = Math.round(q.y), sr = st.rad * (1.1 - pr * 0.3);
     ctx.fillStyle = `rgba(0,0,0,${0.2 + pr * 0.35})`; ctx.beginPath(); ctx.ellipse(x, y, sr, sr / 1.3, 0, 0, 7); ctx.fill();
@@ -124,6 +139,13 @@ const drawHud = () => {
   ctx.fillStyle = g > 0.85 && Math.floor(tm * 6) % 2 ? '#e04858' : '#7a5cff'; ctx.fillRect(9, 23, (252 * g) | 0, 5);
   ctx.fillStyle = '#b8a8ff'; ctx.fillRect(9, 23, (252 * g) | 0, 1);
   label(`잠 ${Math.max(0, Math.ceil((R.dur - R.t) / R.speed))}초${R.talkT > 0 ? ' · 잠꼬대 금화 2배' : ''}`, 135, 40, R.talkT > 0 ? '#fff3a0' : '#c9b8ff', 8, 'center', 400);
+  // 숨결 게이지(발톱 아래 작은 막대 대신 화면 왼쪽 세로 막대)
+  if (st.breath) {
+    const k = R.breath / B.tech.breathMax, full = k >= 1;
+    ctx.fillStyle = '#0a0612'; ctx.fillRect(4, 250, 5, 120);
+    ctx.fillStyle = full && Math.floor(tm * 8) % 2 ? '#fff3a0' : '#ff7a30'; ctx.fillRect(5, 251 + 118 * (1 - k), 3, 118 * k);
+    label('숨', 7, 382, '#ff9a5a', 7, 'center', 400);
+  }
   // 보스 체력바
   const L = R.boss && R.boss.leader;
   if (L && !L.dead) {

@@ -45,7 +45,9 @@ export const newRound = () => {
     events: planEvents(r, st.dur),
     speed: 1, goldMul: 1, talkT: 0, toss: null,
     first: save.best === 0 && r === 1 && !save.seenFirst,
+    wingT: 0, echoT: -1, breath: 0, roarT: 0,
   };
+  game.R.hoard = game.R.disp = Math.round(game.R.target * st.startGold);
   game.mode = 'play';
 };
 
@@ -99,7 +101,7 @@ const spawnBoss = () => {
   SFX.wake(); game.shake = 6;
 };
 
-export const comboMul = () => 1 + Math.min(game.R.combo, B.combo.cap) * game.st.combo;
+export const comboMul = () => 1 + Math.min(game.R.combo, game.st.comboCap) * game.st.combo;
 
 // 금화 배율: 이벤트·유물
 const goldMulNow = () => {
@@ -117,7 +119,9 @@ const burst = (x, y, n, spread = 90) => {
 const kill = (t, crit) => {
   const { R, st } = game;
   const mul = comboMul() * goldMulNow();
-  let v = t.loot * st.loot * mul * (t.T.jackpot ? st.jackpotMul : 1);
+  let v = t.loot * st.loot * mul * (t.T.jackpot ? st.jackpotMul : 1) * (t.T.boss ? st.trophy : 1);
+  if (crit && st.fang) v *= 1 + st.fang;
+  if (st.feast && R.combo >= B.tech.feastCombo) v *= B.tech.feastMul;
   let lucky = st.windfall && Math.random() < 0.1;
   if (lucky) v *= 4;
   v = Math.round(v) + t.carry;
@@ -125,6 +129,7 @@ const kill = (t, crit) => {
   R.combo = R.comboT > 0 ? R.combo + 1 : 1;
   R.maxCombo = Math.max(R.maxCombo, R.combo);
   R.comboT = st.comboWindow;
+  if (st.breath) R.breath = Math.min(B.tech.breathMax, R.breath + st.breathFill);
   burst(t.x, t.y, Math.min(16, 3 + Math.floor(v / 6)));
   text(t.x, t.y - 14, '+' + fmt(v), crit ? '#fff3a0' : '#ffd23f', crit ? 12 : 9);
   if (lucky) text(t.x, t.y - 26, '횡재!', '#7dff8a', 10);
@@ -143,7 +148,7 @@ const hittable = t => game.st.reveal || !t.hidden;
 
 const hit = (t, dmg, crit, push = 4) => {
   if (!hittable(t)) return false;
-  if (t.sh && !game.st.pierce) { t.sh = false; t.fl = 0.12; text(t.x, t.y - 14, '막음', '#c0c8d8', 8); SFX.block(); return true; }
+  if (t.sh && !game.st.pierce && !(Math.random() < game.st.crush)) { t.sh = false; t.fl = 0.12; text(t.x, t.y - 14, '막음', '#c0c8d8', 8); SFX.block(); return true; }
   t.sh = false;
   if (t.T.boss) { dmg *= game.st.bossMul; push = 1.5; }
   t.hp -= dmg; t.fl = 0.12;
@@ -158,12 +163,16 @@ const strike = (x, y) => {
   const { R, st } = game;
   let any = false, cr = false;
   const reach = (st.rad + B.claw.hitPad) ** 2, crits = [];
+  const outer = st.splash ? (st.rad * (1 + B.tech.splashPerLv * st.splash) + B.claw.hitPad) ** 2 : 0;
   R.th.forEach(t => {
     if (t.dead) return;
     const dx = t.x - x, dy = (t.y - y) * 1.3; // 바닥 원근: 세로를 납작하게
-    if (dx * dx + dy * dy < reach) {
+    const d2 = dx * dx + dy * dy;
+    if (d2 < reach) {
       const c = Math.random() < st.crit;
-      if (hit(t, c ? st.dmg * B.claw.critMul : st.dmg, c)) { any = true; if (c) { cr = true; crits.push(t); } }
+      if (hit(t, Math.round(c ? st.dmg * st.critMul : st.dmg), c)) { any = true; if (c) { cr = true; crits.push(t); } }
+    } else if (d2 < outer) {
+      if (hit(t, Math.max(1, Math.round(st.dmg * B.tech.splashDmg)), false, 2)) any = true;
     }
   });
   // 연쇄 번개: 치명타 지점에서 가까운 도둑 2명에게 튄다
@@ -237,14 +246,22 @@ const wakeUp = () => {
 const finish = () => {
   const R = game.R;
   game.mode = 'idle';
-  const round = save.round, pass = R.hoard >= R.target;
-  const gain = pass ? R.hoard : Math.floor(R.hoard * B.round.failKeep);
+  const st = game.st, round = save.round, pass = R.hoard >= R.target;
+  let gain, bonus = 0, saved = false;
+  if (pass) {
+    const excess = R.hoard - R.target;
+    bonus = Math.round(R.hoard * st.settle + excess * st.hoarder + Math.min(save.wallet * st.interest, R.hoard));
+    gain = R.hoard + bonus;
+    save.best = Math.max(save.best, round); save.round = round + 1;
+  } else {
+    gain = Math.floor(R.hoard * st.failKeep);
+    if (st.heart2 && !save.heart2Used) { save.heart2Used = true; saved = true; }  // 두 번째 심장: 같은 라운드 재도전
+    else { save.round = 1; save.relics = []; save.heart2Used = false; }
+  }
   save.wallet += gain;
-  if (pass) { save.best = Math.max(save.best, round); save.round = round + 1; }
-  else { save.round = 1; save.relics = []; }
   persist();
   pass ? SFX.pass() : SFX.fail();
-  onFinish({ pass, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
+  onFinish({ pass, saved, bonus, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
 };
 
 // ---- 도둑 이동 ----
@@ -253,13 +270,14 @@ const moveThief = (t, dt) => {
   t.an += dt * (t.T.sp / 9);
   t.fl = Math.max(0, t.fl - dt);
   t.ph += dt;
+  if (t.stun > 0) { t.stun -= dt; return; }
   // 땅굴: 위로 나왔다(up) 숨었다(down) 반복. 화면 밖에선 항상 보임.
   if (t.T.burrow) {
-    const cyc = B.burrow.up + B.burrow.down, p = t.ph % cyc;
+    const down = B.burrow.down * (1 - st.hideCut), cyc = B.burrow.up + down, p = t.ph % cyc;
     t.hidden = p > B.burrow.up && t.x > 4 && t.x < W - 4;
   }
   if (t.T.shadow) {
-    const cyc = B.shadow.show + B.shadow.hide, p = t.ph % cyc;
+    const cyc = B.shadow.show + B.shadow.hide * (1 - st.hideCut), p = t.ph % cyc;
     t.hidden = p > B.shadow.show;
   }
   let sp = t.T.sp * st.slow * (t.out ? B.thief.escapeSpeedMul : 1) * (t.hidden && t.T.burrow ? B.burrow.speedMul : 1);
@@ -297,11 +315,76 @@ const moveThief = (t, dt) => {
     t.dead = true;
     if (t.carry) {
       let lost = t.carry;
-      if (st.thorn) { const back = Math.floor(lost / 2); R.hoard += back; lost -= back; }
+      if (st.thorn) { const back = Math.floor(lost * st.thorn); R.hoard += back; lost -= back; }
       R.lost += lost;
       text(t.side < 0 ? 28 : 242, t.y, '도망 -' + fmt(lost), '#e04858', 8);
     }
   }
+};
+
+// 공격 주기(똬리: 마지막 10초 빨라짐)
+export const clawInterval = () => {
+  const { R, st } = game;
+  return st.iv * (st.coil && R.dur - R.t < B.tech.coilLast ? B.tech.coilMul : 1);
+};
+
+// 도둑이 가장 많이 몰린 지점 n곳
+const hotSpots = n => {
+  const { R, st } = game, r2 = (st.rad + 6) ** 2, out = [];
+  const ts = R.th.filter(t => !t.dead && hittable(t) && t.x > 0 && t.x < W);
+  const used = new Set();
+  for (let k = 0; k < n; k++) {
+    let best = null, bs = 0;
+    ts.forEach(c => {
+      if (used.has(c)) return;
+      let sc = 0;
+      ts.forEach(t => { const dx = t.x - c.x, dy = (t.y - c.y) * 1.3; if (!used.has(t) && dx * dx + dy * dy < r2) sc++; });
+      if (sc > bs) { bs = sc; best = c; }
+    });
+    if (!best) break;
+    out.push({ x: best.x, y: best.y });
+    ts.forEach(t => { const dx = t.x - best.x, dy = (t.y - best.y) * 1.3; if (dx * dx + dy * dy < r2) used.add(t); });
+  }
+  return out;
+};
+
+const wingBeat = () => {
+  const { R, st } = game, T = B.tech;
+  const d = Math.round(st.dmg * T.wingDmgMul + st.wingDmg);
+  hotSpots(T.wingSpots).forEach(p => {
+    R.th.forEach(t => { if (!t.dead) { const dx = t.x - p.x, dy = (t.y - p.y) * 1.3; if (dx * dx + dy * dy < (st.rad + 8) ** 2) hit(t, d, false, 6); } });
+    R.fx.push({ k: 'gust', x: p.x, y: p.y, r: st.rad + 8, t: 0 });
+  });
+  game.shake = Math.max(game.shake, 4); SFX.tail();
+};
+
+const breathFire = () => {
+  const { R, st, claw } = game, T = B.tech;
+  R.breath = 0;
+  const y = claw.y, d = Math.round(st.dmg * T.breathDmgMul * st.breathMul);
+  R.fx.push({ k: 'breath', y, t: 0 });
+  R.th.forEach(t => { if (!t.dead && Math.abs(t.y - y) < T.breathBand + 6) { t.hidden = false; hit(t, d, true, 3); } });
+  text(135, y - 18, '용의 숨결!', '#ffb060', 14, 1);
+  game.shake = 8; game.stop = 0.05; SFX.wake(); SFX.crit();
+};
+
+const roar = () => {
+  const { R, st } = game;
+  R.th.forEach(t => { if (!t.dead) t.stun = st.roarLen; });
+  R.fx.push({ k: 'roar', t: 0 });
+  text(135, 262, '포효!', '#ff6b5a', 14, 0.9);
+  game.shake = 6; SFX.wake();
+};
+
+const updateTech = dt => {
+  const { R, st } = game;
+  if (st.wing) {
+    R.wingT += dt;
+    if (R.wingT >= st.wingEvery) { R.wingT = 0; wingBeat(); if (st.echo) R.echoT = 0.45; }
+    if (R.echoT > 0) { R.echoT -= dt; if (R.echoT <= 0) wingBeat(); }
+  }
+  if (st.breath && R.breath >= B.tech.breathMax) breathFire();
+  if (st.roar) { R.roarT += dt; if (R.roarT >= B.tech.roarEvery) { R.roarT = 0; roar(); } }
 };
 
 export const update = dt => {
@@ -313,7 +396,7 @@ export const update = dt => {
   const st = game.st, claw = game.claw, playing = game.mode === 'play';
   R.t += dt * (playing ? R.speed : 1);
   R.disp += (R.hoard - R.disp) * Math.min(1, dt * 8);
-  const f = Math.min(1, dt * B.claw.follow);
+  const f = Math.min(1, dt * st.follow);
   claw.x += (claw.tx - claw.x) * f; claw.y += (claw.ty - claw.y) * f;
 
   if (playing) {
@@ -324,14 +407,20 @@ export const update = dt => {
       R.spawn = Math.max(B.spawn.min, B.spawn.base * B.spawn.perRound ** (r - 1)) * rand(...B.spawn.jitter) / (R.boss ? B.boss.spawnRateMul : 1);
     }
     if (R.boss && !R.boss.spawned && R.t >= B.boss.spawnAt) spawnBoss();
-    R.ct = R.ct.map((c, i) => { c += dt; if (c >= st.iv) { const q = clawPos(i); strike(q.x, q.y); c -= st.iv; } return c; });
+    const iv = clawInterval();
+    R.ct = R.ct.map((c, i) => { c += dt; if (c >= iv) { const q = clawPos(i); strike(q.x, q.y); c -= iv; } return c; });
     if (st.tail) {
       R.tail += dt;
-      if (R.tail >= B.tail.every) {
+      if (R.tail >= st.tailEvery) {
         R.tail = 0; R.fx.push({ k: 'sweep', t: 0 }); game.shake = 5; SFX.tail();
-        R.th.forEach(t => { if (!t.dead && hit(t, st.dmg, false, 0)) t.x += t.side * B.tail.push; });
+        R.th.forEach(t => {
+          if (t.dead) return;
+          const c = st.spike && Math.random() < st.crit;
+          if (hit(t, Math.round((st.dmg + st.tailDmg) * (c ? st.critMul : 1)), c, 0)) t.x += t.side * B.tail.push;
+        });
       }
     }
+    updateTech(dt);
     updateEvents(dt);
     if (R.t >= R.dur) wakeUp();
   }

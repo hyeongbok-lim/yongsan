@@ -2,10 +2,11 @@
 // 봇이 발톱을 도둑이 가장 많이 모인 곳으로 옮기고(사람처럼 0.15초 반응 지연),
 // 라운드가 끝나면 살 수 있는 비늘을 사고 유물은 무작위로 고른다.
 // 사용법: npm run sim -- [도전 횟수=30] [최대 라운드=25]
-import { save, lv, resetSave } from '../src/core/save.js';
+import { save, lv, resetSave, totalLevels } from '../src/core/save.js';
 import { game } from '../src/game/state.js';
 import { newRound, update, setOnFinish } from '../src/game/round.js';
-import { SKILLS, LINKS, skillCost } from '../src/data/skills.js';
+import { SKILLS, skillCost, setOwnedLevels } from '../src/data/skills.js';
+setOwnedLevels(totalLevels);
 import { RELICS } from '../src/data/relics.js';
 import { BALANCE as B, VIEW } from '../src/config/balance.js';
 
@@ -14,7 +15,7 @@ const merge = (a, b) => { for (const k in b) (b[k] && typeof b[k] === 'object' &
 if (process.env.SIM_OVERRIDE) merge(B, JSON.parse(process.env.SIM_OVERRIDE));
 const RUNS = +process.argv[2] || 30, MAXR = +process.argv[3] || 25, DT = 1 / 30, REACT = +process.env.SIM_REACT || 0.15, JITTER = +process.env.SIM_JITTER || 0;
 
-const open = s => s.id === 'heart' || LINKS.some(([a, b]) => (a === s.id && lv(b)) || (b === s.id && lv(a)));
+const open = s => s.id === 'heart' || s.from.some(f => lv(f) > 0);
 const cost = s => skillCost(s, lv(s.id));
 const shop = () => {
   if (process.env.SIM_NOSHOP) return;
@@ -59,6 +60,7 @@ const rows = {};
 const firstReach = {};
 let totalRounds = 0;
 const reached = [];
+let treeDoneAt = null;
 resetSave();
 for (let run = 1; run <= RUNS; run++) {
   for (;;) {
@@ -68,7 +70,14 @@ for (let run = 1; run <= RUNS; run++) {
     row.n++; row.pass += r.pass; row.ratio += r.hoard / r.target; row.boss += r.bossDown ? 1 : 0;
     if (r.pass && !firstReach[r.round + 1]) firstReach[r.round + 1] = { run, rounds: totalRounds, min: (totalRounds * 62 / 60).toFixed(0) };
     if (r.pass && r.round + 1 > MAXR) { save.round = 1; save.relics = []; break; }
-    if (!r.pass) { reached.push(r.round); break; }
+    if (!r.pass && !r.saved) {
+      reached.push(r.round);
+      const lvSum = SKILLS.reduce((a, s) => a + lv(s.id), 0), lvMax = SKILLS.reduce((a, s) => a + s.max, 0);
+      if (process.env.SIM_RUNLOG) console.log(`도전 ${run}: ${r.round}R 도달, 누적 ${Math.round(totalRounds * 62 / 60)}분, 트리 ${Math.round(100 * lvSum / lvMax)}%`);
+      if (lvSum === lvMax && !treeDoneAt) treeDoneAt = { run, min: Math.round(totalRounds * 62 / 60) };
+      break;
+    }
+    if (!r.pass) { shop(); continue; }
     if (r.round % B.round.relicEvery === 0) {
       const pool = RELICS.filter(x => !save.relics.includes(x.id));
       if (!process.env.SIM_NORELIC) save.relics.push(pool[(Math.random() * pool.length) | 0].id);
@@ -83,4 +92,5 @@ console.log('라운드 | 시도 | 통과율 | 평균 금화/목표 | 보스 격�
 Object.entries(rows).forEach(([k, v]) => console.log(`${String(k).padStart(5)} | ${String(v.n).padStart(4)} | ${(100 * v.pass / v.n).toFixed(0).padStart(5)}% | ${(v.ratio / v.n).toFixed(2).padStart(6)} | ${B.boss && k % B.boss.every === 0 ? (100 * v.boss / v.n).toFixed(0) + '%' : ''}`));
 console.log('처음 도달(라운드: 도전번째, 누적 라운드, 분):', Object.entries(firstReach).map(([k, v]) => `${k}R:${v.run}/${v.rounds}/${v.min}분`).join('  '));
 console.log('도전별 도달 라운드:', reached.join(' '));
+console.log('트리 완성:', treeDoneAt ? `${treeDoneAt.run}번째 도전, 누적 ${treeDoneAt.min}분` : '미완성');
 console.log('최종 비늘:', JSON.stringify(save.sk), '보유', save.wallet);

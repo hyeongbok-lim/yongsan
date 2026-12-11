@@ -4,8 +4,10 @@ import { save, persist, hasRelic } from '../core/save.js';
 import { SFX } from '../core/audio.js';
 import { show, $$ } from '../ui/overlay.js';
 import { go } from './router.js';
+import { stats } from '../game/stats.js';
 
-const WEIGHT = { 1: 6, 2: 3, 3: 1 };
+const BASE_W = { 1: 6, 2: 3, 3: 1 };
+let WEIGHT = BASE_W;
 
 // 가중치 비복원 추출
 const draw = (pool, n) => {
@@ -19,7 +21,9 @@ const draw = (pool, n) => {
 };
 
 export const relics = () => {
-  const pool = draw(RELICS.filter(r => !hasRelic(r.id)), 3);
+  const st = stats(), boost = 1 + 0.4 * st.luck;  // 행운의 뿔: 희귀·영웅 가중치 증가
+  WEIGHT = { 1: BASE_W[1], 2: BASE_W[2] * boost, 3: BASE_W[3] * boost };
+  const pool = draw(RELICS.filter(r => !hasRelic(r.id)), st.relicPick);
   if (!pool.length) return go('tree');
   show(`<h2 class="gold">유물 발견</h2><p class="sub">하나를 고르세요. 분노하기 전까지 유지됩니다</p>
     <div class="cards">${pool.map(r => `<button class="card" data-r="${r.id}" style="border-color:${GRADE[r.g].c}55">

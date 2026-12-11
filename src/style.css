@@ -46,22 +46,31 @@ h2 { font-family: 'Galmuri14', 'Galmuri11', monospace; font-size: 26px; line-hei
 .card:hover { border-color: var(--gold); }
 .card b { display: block; color: var(--gold); }
 
-/* 스킬트리: 용의 비늘 */
-.tree { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1 / 1.12; flex: none; }
-.tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.nd { position: absolute; transform: translate(-50%, -50%); width: 15%; aspect-ratio: 1; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink); }
-.nd i { position: absolute; inset: 12%; transform: rotate(45deg); background: #1a1030; border: 2px solid #3a2a55; }
-.nd.big i { inset: 4%; }
-.nd span { position: relative; font-size: 11px; line-height: 1; display: block; }
-.nd em { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); font-style: normal; font-size: 10px; color: var(--dim); white-space: nowrap; }
-.nd.open i { border-color: var(--gold); }
+/* 스킬트리: 용의 비늘 (60개) */
+.tree { position: relative; width: 100%; max-width: 340px; aspect-ratio: 1 / 1.35; flex: none; margin: 4px 0 8px; }
+.tree svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tree polygon { transition: fill-opacity .4s; }
+.tree polygon.pulse { animation: glow .9s ease-out; }
+@keyframes glow { 0% { fill-opacity: .9; fill: #fff3a0; } 100% { } }
+.nd { position: absolute; transform: translate(-50%, -50%); width: 9%; aspect-ratio: 1; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink); }
+.nd::before { content: ''; position: absolute; inset: -20%; } /* 터치 영역 확대 */
+.nd i { position: absolute; inset: 10%; transform: rotate(45deg); background: #150d26; border: 1.5px solid #3a2a55; }
+.nd.big { width: 11.5%; }
+.nd.big i { inset: 4%; border-width: 2px; }
+.nd span { position: relative; font-size: 8px; line-height: 1; display: block; white-space: nowrap; letter-spacing: -.5px; }
+.nd.big span { font-size: 9px; }
+.nd em { position: absolute; right: -6%; top: -10%; font-style: normal; font-size: 7px; line-height: 1; color: #2a1500; background: var(--gold); padding: 1px 2px; }
+.nd.open i { border-color: var(--pc); }
 .nd.can i { animation: pulse 1s infinite; }
-.nd.own i { background: #6b4a0c; border-color: var(--gold); }
+.nd.own i { background: #5a3d0a; border-color: var(--gold); }
 .nd.max i { background: var(--gold); border-color: #fff3a0; }
 .nd.max span { color: #2a1500; }
-.nd.lock { opacity: .35; }
+.nd.max em { display: none; }
+.nd.lock { opacity: .3; }
 .nd.sel i { outline: 2px solid #fff; outline-offset: 2px; }
-@keyframes pulse { 50% { box-shadow: 0 0 12px var(--gold); } }
+.nd.pop i { animation: pop .5s ease-out; }
+@keyframes pulse { 50% { box-shadow: 0 0 10px var(--gold); } }
+@keyframes pop { 0% { transform: rotate(45deg) scale(1.8); box-shadow: 0 0 24px #fff3a0; } 100% { transform: rotate(45deg) scale(1); } }
 .det { width: 100%; max-width: 300px; background: var(--panel); border: 2px solid var(--line); padding: 10px; text-align: left; display: grid; gap: 6px; }
 .det p { margin: 0; font-size: 13px; color: var(--dim); }
 .det .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }

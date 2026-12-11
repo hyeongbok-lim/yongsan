@@ -1,6 +1,7 @@
 // 밸런스 테이블: 게임의 모든 수치를 이 파일 한 곳에서 조정한다.
 // 기준점은 프로토타입(내부 해상도 270px) 수치. 바꾼 뒤에는 `npm run sim`으로 확인한다.
-// 2단계 기준(봇 시뮬레이션): 1~3라운드 통과율 100%, 비늘 13개를 다 열면 25~29라운드에서 벽.
+// 3단계 기준(봇 시뮬레이션): 도전 1·2·3번째에 4·10·19라운드, 트리 완성까지 약 18번 도전(봇 6.6시간),
+// 트리를 다 채우면 20~24라운드에서 정체 → 다음 용(계보)으로 넘어갈 때.
 
 export const VIEW = {
   W: 270,
@@ -14,7 +15,7 @@ export const VIEW = {
 export const BALANCE = {
   // 용의 탐욕(라운드 목표) = base × growth^(라운드-1) × early[라운드] × 심장 비늘 보정
   // early: 1~3라운드는 거의 실패하지 않게 낮춘다
-  target: { base: 110, growth: 1.6, early: [0.7, 0.8, 0.9] },
+  target: { base: 110, growth: 1.85, early: [0.7, 0.8, 0.9] },
 
   // 보스 라운드(용사 파티)
   boss: {
@@ -82,8 +83,21 @@ export const BALANCE = {
   },
 
   golden: { chance: 0.01, perLv: 0.005, luckyMul: 2 },
-  // 비늘 비용 = 기본 비용 × costMul × costGrowth^단계
-  skills: { costMul: 4, costGrowth: 2.2 },
+  // 비늘 비용 = base × tierGrowth^깊이(심장에서 몇 칸) × (역린 bigMul) × levelGrowth^단계
+  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.05 },
+
+  // 특수 기술
+  tech: {
+    wingEvery: 12, wingSpots: 3, wingDmgMul: 2,   // 날갯짓: 주기, 동시 타격 지점, 피해 배율(발톱 대비)
+    breathMax: 30, breathDmgMul: 3, breathBand: 14, // 숨결: 처치 30번에 1회, 발톱 피해 ×3, 위아래 폭(px)
+    roarEvery: 15, roarLen: 1,                    // 포효
+    coilLast: 10, coilMul: 0.75,                  // 똬리: 마지막 10초 주기 ×0.75
+    feastCombo: 25, feastMul: 1.25,
+    splashDmg: 0.5, splashPerLv: 0.25,
+  },
+
+  // 꿈 보물(오프라인 수익): 시간당 = 최고 라운드 목표 × rateOfBest
+  dream: { hours: 8, rateOfBest: 0.6, minMinutes: 5 },
 
   combo: { window: 1.6, base: 0.03, perLv: 0.02, cap: 40 }, // cap: 배율에 반영되는 최대 콤보 수
   tail: { every: 7, push: 14 },
