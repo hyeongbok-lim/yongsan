@@ -247,10 +247,29 @@ const drawClaws = () => {
   }
 };
 
+// 용의 눈: open 0~1(실눈~번쩍), a 번짐 세기
+const drawEyes = (open, a) => {
+  for (const e of LAIR_EYES) {
+    const cx = e.x + e.w / 2, gr = ctx.createRadialGradient(cx, e.y, 1, cx, e.y, 26);
+    gr.addColorStop(0, `rgba(255,200,60,${a})`); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - 26, e.y - 26, 52, 52);
+    const w = Math.round(e.w * (0.45 + 0.55 * Math.min(1, open))), x0 = Math.round(cx - w / 2);
+    for (let i = 0; i < w; i++) {
+      const y = Math.round(e.y + (i / w - 0.5) * e.tilt);
+      ctx.fillStyle = '#ffe27a'; ctx.fillRect(x0 + i, y - (open > 0.6 ? 1 : 0), 1, open > 0.6 ? 2 : 1);
+      if (open > 0.6) { ctx.fillStyle = '#ff9a1a'; ctx.fillRect(x0 + i, y + 1, 1, 1); }
+    }
+    if (open > 0.6) { ctx.fillStyle = '#14060a'; ctx.fillRect(Math.round(cx), e.y - 2, 2, 4); }
+  }
+};
+
+// 일시정지 단추(판정 좌표): main.js와 같은 자리
+export const PAUSE_BTN = { x: 256, y: 12, r: 11 };
+
 const drawHud = () => {
   const { R, st, tm } = game;
   label(`라운드 ${save.round}`, 8, 16, '#ffd23f', 10, 'left');
-  label(`최고 ${save.best}`, 262, 16, '#9b8fb3', 8, 'right', 400);
+  label(`최고 ${save.best}`, 240, 16, '#9b8fb3', 8, 'right', 400);
+  if (game.mode === 'play') { const p = PAUSE_BTN; ctx.fillStyle = 'rgba(10,6,18,.55)'; ctx.fillRect(p.x - 8, p.y - 8, 16, 14); ctx.fillStyle = '#c9b8ff'; ctx.fillRect(p.x - 4, p.y - 5, 3, 8); ctx.fillRect(p.x + 1, p.y - 5, 3, 8); }
   const g = Math.min(1, R.t / R.dur);
   ctx.fillStyle = '#0a0612'; ctx.fillRect(8, 22, 254, 7);
   ctx.fillStyle = g > 0.85 && Math.floor(tm * 6) % 2 ? '#e04858' : '#7a5cff'; ctx.fillRect(9, 23, 252 * g, 5);
@@ -269,12 +288,12 @@ const drawHud = () => {
     ctx.fillStyle = '#ff9aa8'; ctx.fillRect(41, 47, 188 * Math.max(0, L.hp) / L.mhp, 1);
     label(`용사 ${fmt(Math.max(0, L.hp))}/${fmt(L.mhp)}`, 135, 62, '#ff9aa8', 8, 'center', 400);
   }
-  label(fmt(R.disp) + 'G', 135, 196, R.disp >= R.target ? '#fff3a0' : '#ffd23f', 20);
+  label(fmt(R.disp) + 'G', 135, 196, R.disp >= R.target ? '#fff3a0' : '#ffd23f', Math.round(20 + (R.bump || 0) * 4));
   const pg = Math.min(1, R.disp / R.target);
   ctx.fillStyle = '#0a0612'; ctx.fillRect(55, 203, 160, 6);
   ctx.fillStyle = pg >= 1 ? '#7dff8a' : '#ffd23f'; ctx.fillRect(56, 204, 158 * pg, 4);
   label(pg >= 1 ? '목표 달성 · 더 모으면 다 내 돈' : `용의 탐욕 ${fmt(R.target)}G`, 135, 221, pg >= 1 ? '#7dff8a' : '#d8c8a8', 8, 'center', 400);
-  if (R.combo > 1) label(`${R.combo} 콤보 ×${comboMul().toFixed(2)}`, 262, 246, R.combo >= 25 ? '#ff6b5a' : R.combo >= 10 ? '#fff3a0' : '#ffd23f', Math.min(14, 8 + R.combo / 5), 'right');
+  if (R.combo > 1) label(`${R.combo >= 50 ? '피버 ' : ''}${R.combo} 콤보 ×${comboMul().toFixed(2)}`, 262, 246, R.combo >= 25 ? '#ff6b5a' : R.combo >= 10 ? '#fff3a0' : '#ffd23f', Math.min(14, 8 + R.combo / 5), 'right');
 };
 
 export const draw = () => {
@@ -299,19 +318,12 @@ export const draw = () => {
     ctx.fillStyle = D.tint; ctx.fillRect(0, 0, RENDER.W, RENDER.H);
     ctx.drawImage(dragonImg(D, waking), 0, 50 + breath);
   }
-  if (waking) {
-    // 눈을 뜬다: 빛나는 가는 눈 + 번짐
-    for (const e of LAIR_EYES) {
-      const cx = e.x + e.w / 2, gr = ctx.createRadialGradient(cx, e.y, 1, cx, e.y, 26);
-      gr.addColorStop(0, 'rgba(255,200,60,.55)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - 26, e.y - 26, 52, 52);
-      for (let i = 0; i < e.w; i++) {
-        const y = Math.round(e.y + (i / e.w - 0.5) * e.tilt);
-        ctx.fillStyle = '#ffe27a'; ctx.fillRect(e.x + i, y - 1, 1, 2);
-        ctx.fillStyle = '#ff9a1a'; ctx.fillRect(e.x + i, y + 1, 1, 1);
-      }
-      ctx.fillStyle = '#14060a'; ctx.fillRect(Math.round(cx), e.y - 2, 2, 4);
-    }
-  } else {
+  // 마지막 5초: 용이 실눈을 뜨고 뒤척인다
+  const left = R && mode === 'play' ? (R.dur - R.t) / R.speed : 99;
+  const stir = left < 5 ? Math.min(1, (5 - left) / 5) : 0;
+  if (waking) drawEyes(1, 0.55);
+  else if (stir > 0 && lair) drawEyes(0.25 + 0.25 * stir + 0.15 * Math.sin(tm * 9), 0.2 + 0.3 * stir);
+  if (!waking) {
     for (let i = 0; i < 4; i++) { const k = (tm * 0.6 + i / 4) % 1; ctx.fillStyle = `rgba(190,170,220,${0.3 * (1 - k)})`; ctx.fillRect(226 + (i % 2) * 26 + Math.sin(k * 6 + i) * 4 | 0, 232 + k * 18 | 0, 3, 2); }
     world();
     for (let i = 0; i < 3; i++) { const k = (tm * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - k; label('z', 170 + k * 30 + i * 4, 90 - k * 40, '#b8a8ff', 7 + k * 6, 'center', 400); }
@@ -320,7 +332,7 @@ export const draw = () => {
   }
 
   // 보물산과 반짝임
-  const h = hoardHeight(R ? R.disp : 0), m = hoardStage(h) || hoardImage(h), mx = X(HX) - (m.width >> 1), my = X(HY) - m.height + 4;
+  const h = hoardHeight(R ? R.disp : 0), m = hoardStage(h) || hoardImage(h), mx = X(HX) - (m.width >> 1), my = X(HY) - m.height + 4 - Math.round((R?.bump || 0) * 3);
   ctx.drawImage(m, mx, my);
   for (let i = 0; i < 4; i++) {
     const k = (tm * 1.3 + i * 0.37) % 1;
@@ -339,10 +351,25 @@ export const draw = () => {
       ctx.globalAlpha = 1;
     });
     R.th.slice().sort((a, b) => a.y - b.y).forEach(drawThief);
+    R.fx.forEach(f => {
+      if (f.k !== 'corpse') return;
+      const im = spr[f.s + '0' + (f.t < 0.08 ? 'W' : '')]; if (!im) return;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, f.t - 0.4) / 0.3);
+      ctx.translate(X(f.x), X(f.y) - im.height / 2); ctx.rotate(f.r); ctx.scale(f.vx < 0 ? -1 : 1, 1);
+      ctx.drawImage(im, -(im.width >> 1), -(im.height >> 1)); ctx.restore();
+    });
     R.coins.forEach(c => { const im = spr['coin' + (Math.floor((tm + c.vx) * 14) & 7)]; ctx.drawImage(im, X(c.x) - 5, X(c.y) - 5); });
     world();
     R.fx.forEach(drawFx);
     drawEvents();
+    if (R.combo >= 25 && mode === 'play') {
+      const fever = R.combo >= 50, a = (fever ? 0.32 : 0.2) * (0.75 + 0.25 * Math.sin(tm * (fever ? 14 : 7)));
+      const gr = ctx.createRadialGradient(135, 300, 120, 135, 300, 330);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, fever ? `rgba(255,90,40,${a})` : `rgba(255,210,63,${a})`);
+      ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+    }
+    if (stir > 0) { const gr = ctx.createRadialGradient(135, 240, 110, 135, 240, 320), a = stir * 0.35 * (0.6 + 0.4 * Math.abs(Math.sin(tm * Math.PI * (1 + stir))));
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, `rgba(150,10,30,${a})`); ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H); }
     if (mode === 'play') drawClaws();
     world();
     R.tx.forEach(o => { ctx.globalAlpha = Math.max(0, Math.min(1, (o.life - o.t) * 3)); label(o.s, o.x, o.y, o.c, o.z); });

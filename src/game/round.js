@@ -2,7 +2,7 @@
 import { VIEW, BALANCE as B } from '../config/balance.js';
 import { THIEVES } from '../data/thieves.js';
 import { save, persist } from '../core/save.js';
-import { SFX, musicStop, hurry } from '../core/audio.js';
+import { SFX, musicStop, hurry, intensity } from '../core/audio.js';
 import { HAPTIC } from '../core/haptics.js';
 import { weekId } from '../core/week.js';
 import { emit } from '../core/events.js';
@@ -61,7 +61,7 @@ export const newRound = () => {
   if (save.summonGolden) { save.summonGolden = false; game.R.summon = 1.2; }
   const tier = clawTier(st);
   if (tier > (save.seenTier || 0)) { save.seenTier = tier; game.R.tierUp = tier; }
-  game.mode = 'play'; hurry(false);
+  game.mode = 'play'; hurry(false); intensity(0); game.paused = false;
 };
 
 // 가중치로 도둑 종류 고르기
@@ -162,6 +162,8 @@ const kill = (t, crit) => {
     SFX.jackpot(); HAPTIC.jackpot();
   }
   R.fx.push({ k: 'poof', x: t.x, y: t.y, t: 0 });
+  { const a = Math.atan2(t.y - game.claw.y, t.x - game.claw.x), big = t.T.boss || t.T.jackpot ? 1.4 : 1;
+    R.fx.push({ k: 'corpse', s: t.T.spr, x: t.x, y: t.y, vx: (Math.cos(a) * 90 + rand(-30, 30)) * big, vy: -rand(110, 170) * big, r: 0, vr: rand(8, 16) * (Math.cos(a) < 0 ? -1 : 1), t: 0, crit }); }
   t.dead = true;
   emit('kill', t);
   // 보물 발견
@@ -189,6 +191,7 @@ const hit = (t, dmg, crit, push = 4) => {
   t.hp -= dmg; t.fl = 0.12;
   const a = Math.atan2(t.y - game.claw.y, t.x - game.claw.x);
   t.x += Math.cos(a) * push; t.y += Math.sin(a) * push * 0.75;
+  if (!t.T.boss && t.mhp > 1 && t.hp > 0) text(t.x + rand(-4, 4), t.y - 20, String(Math.round(dmg)), crit ? '#fff3a0' : '#f3e9d2', crit ? 9 : 7, 0.4);
   if (t.T.boss && t.hp > 0) text(t.x + (Math.random() - 0.5) * 10, t.y - 22, String(dmg), crit ? '#fff3a0' : '#f3e9d2', crit ? 11 : 8, 0.5);
   if (t.hp <= 0) kill(t, crit);
   return true;
@@ -248,11 +251,11 @@ const startEvent = e => {
     // 도둑이 더 많은 쪽을 노린다
     const left = R.th.filter(t => t.x < HX).length, right = R.th.length - left;
     R.toss = { side: left >= right ? -1 : 1, t: 0, fired: false };
-    text(135, 262, '용이 뒤척인다…', '#ffb060', 12, 1.2);
+    text(135, 286, '용이 뒤척인다…', '#ffb060', 12, 1.2);
     SFX.tail();
   } else if (e.k === 'talk') {
     R.talkT = B.events.talk.dur; R.speed = B.events.talk.speed; R.goldMul = B.events.talk.goldMul;
-    text(135, 262, '잠꼬대… 금화 2배!', '#fff3a0', 12, 1.4);
+    text(135, 286, '잠꼬대… 금화 2배!', '#fff3a0', 12, 1.4);
     SFX.golden();
   }
 };
@@ -283,8 +286,8 @@ const wakeUp = () => {
   game.mode = 'wake'; R.wake = 0; R.speed = 1; R.goldMul = 1; R.talkT = 0; R.toss = null;
   // 남은 도둑은 놀라서 훔친 금화를 떨어뜨리고 사라진다
   R.th.forEach(t => { if (!t.dead) { R.hoard += t.carry; R.fx.push({ k: 'poof', x: t.x, y: t.y, t: 0 }); t.dead = true; } });
-  text(135, 262, '용이 깨어났다', '#ff6b5a', 14, 1.6);
-  musicStop(0.35); SFX.dragonRoar(1);
+  text(135, 286, '용이 깨어났다', '#ff6b5a', 14, 1.6);
+  intensity(0); musicStop(0.35); SFX.dragonRoar(1);
   game.shake = 10; game.kick = 6; R.quake = 1.4;
   R.fx.push({ k: 'roar', t: 0 }); R.fx.push({ k: 'wakeflash', t: 0 });
 };
@@ -423,7 +426,7 @@ const roar = () => {
   const { R, st } = game;
   R.th.forEach(t => { if (!t.dead) t.stun = st.roarLen; });
   R.fx.push({ k: 'roar', t: 0 });
-  text(135, 262, '포효!', '#ff6b5a', 14, 0.9);
+  text(135, 286, '포효!', '#ff6b5a', 14, 0.9);
   game.shake = 6; SFX.roar();
 };
 
@@ -440,7 +443,7 @@ const updateTech = dt => {
 
 export const update = dt => {
   const R = game.R;
-  if (!R || game.mode === 'idle') return;
+  if (!R || game.mode === 'idle' || game.paused) return;
   if (game.stop > 0) { game.stop -= dt; return; }
   dt *= game.slow;
   game.slow = Math.min(1, game.slow + dt * 1.6);
@@ -475,7 +478,9 @@ export const update = dt => {
     updateTech(dt);
     updateEvents(dt);
     if (!R.hurry && R.dur - R.t < 6) { R.hurry = true; hurry(true); }
-    if (R.tierUp && R.t > 0.6) { text(135, 300, TIER_NAME[R.tierUp] + '!', ['#fff', '#ffb060', '#ff7a40', '#d8a8ff'][R.tierUp], 14, 1.6); R.tierUp = 0; game.shake = 4; SFX.relic(); }
+    { const left = Math.ceil((R.dur - R.t) / R.speed); if (left <= 5 && left >= 1 && left !== R.beat) { R.beat = left; SFX.heart(5 - left); if (left <= 3) { text(135, 120, String(left), '#ff6b5a', 30, 0.8); game.shake = Math.max(game.shake, 2 + (3 - left)); } } }
+    intensity(R.combo >= 25 ? 2 : R.combo >= 10 ? 1 : 0);
+    if (R.tierUp && R.t > 0.6) { text(135, 312, TIER_NAME[R.tierUp] + '!', ['#fff', '#ffb060', '#ff7a40', '#d8a8ff'][R.tierUp], 14, 1.6); R.tierUp = 0; game.shake = 4; SFX.relic(); }
     if (R.t >= R.dur) wakeUp();
   }
 
@@ -496,6 +501,7 @@ export const update = dt => {
       c.y += (top - c.y) * k * 0.25;
       if (Math.abs(c.y - top) < 4 || c.t > 3) {
         c.done = true;
+        R.bump = Math.min(1, (R.bump || 0) + 0.12);
         if (game.tm - game.lastCoin > 0.035) { game.lastCoin = game.tm; SFX.coin(R.combo); }
       }
     }
@@ -503,12 +509,14 @@ export const update = dt => {
   if (R.coins.length > 400) R.coins.splice(0, R.coins.length - 400);
   R.coins = R.coins.filter(c => !c.done);
 
+  R.bump = Math.max(0, (R.bump || 0) - dt * 4);
   R.fx.forEach(f => {
     f.t += dt;
+    if (f.k === 'corpse') { f.vy += 520 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.r += f.vr * dt; return; }
     if (f.k === 'dust' || f.k === 'ember') { f.x += f.vx * dt; f.y += f.vy * dt; }
     else if (f.k === 'rock' || f.k === 'shard') { f.vy += 380 * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
   });
-  const LIFE = { ring: 0.6, impact: 0.16, rock: 0.5, shard: 0.5, spark: 0.16, ember: 0.7, wakeflash: 1.2, sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
+  const LIFE = { corpse: 0.7, ring: 0.6, impact: 0.16, rock: 0.5, shard: 0.5, spark: 0.16, ember: 0.7, wakeflash: 1.2, sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
   R.fx = R.fx.filter(f => f.t < (LIFE[f.k] || 0.35));
   R.tx.forEach(o => { o.t += dt; o.y -= dt * 22; });
   R.tx = R.tx.filter(o => o.t < o.life);

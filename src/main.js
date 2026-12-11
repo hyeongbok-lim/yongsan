@@ -4,7 +4,7 @@ import './style.css';
 
 import { VIEW } from './config/balance.js';
 import { cv, resize, toGame } from './core/screen.js';
-import { unlock, music } from './core/audio.js';
+import { unlock, music, pauseAudio, SFX } from './core/audio.js';
 import { isBossRound } from './game/stats.js';
 import { save, persist, totalLevels } from './core/save.js';
 import { setOwnedLevels } from './data/skills.js';
@@ -13,7 +13,7 @@ import { fmt } from './core/format.js';
 import { hide } from './ui/overlay.js';
 import { game } from './game/state.js';
 import { newRound, update, text, setOnFinish } from './game/round.js';
-import { draw } from './game/render.js';
+import { draw, PAUSE_BTN } from './game/render.js';
 import { register, go, onGo } from './scenes/router.js';
 import { title } from './scenes/title.js';
 import { result } from './scenes/result.js';
@@ -70,14 +70,23 @@ const startOnline = async () => {
 setOnFinish(r => { go('result', r); if (r.newWeekBest && net) net.submitScore(); });
 
 // 입력: 플로팅 조이스틱. 누른 곳이 조이스틱 중심이 되고, 끌어낸 방향·거리만큼 발톱이 움직인다.
+// 일시정지: 오른쪽 위 단추, 또는 앱을 내렸다 돌아왔을 때
+const pause = () => {
+  if (game.mode !== 'play' || game.paused) return;
+  game.paused = true; JOY.on = false; SFX.pause(); pauseAudio(true);
+  show(`<h2 class="gold">일시정지</h2><p class="sub">용은 아직 자고 있어요</p><button class="btn" id="resume">계속하기</button>`);
+  const b = document.getElementById('resume');
+  if (b) b.onclick = () => { hide(); game.paused = false; pauseAudio(false); last = performance.now(); };
+};
 const JOY = game.joy = { on: false, id: -1, cx: 0, cy: 0, x: 0, y: 0 };
 const JR = 34;       // 조이스틱 반경(판정 좌표)
 const DEAD = 6;      // 데드존
 const SPEED = 170;   // 이동 속도(판정 좌표/초), 항상 일정
 cv.addEventListener('pointerdown', e => {
   unlock();
-  if (JOY.on) return;
+  if (JOY.on || game.paused) return;
   const p = toGame(e.clientX, e.clientY);
+  if (game.mode === 'play' && Math.abs(p.x - PAUSE_BTN.x) < PAUSE_BTN.r + 4 && Math.abs(p.y - PAUSE_BTN.y) < PAUSE_BTN.r + 4) { pause(); return; }
   Object.assign(JOY, { on: true, id: e.pointerId, cx: p.x, cy: p.y, x: p.x, y: p.y });
   try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ }
 });
@@ -107,7 +116,7 @@ const steer = dt => {
 
 // 백그라운드로 가면 오래 멈춘 뒤 돌아와도 한 번에 시간이 튀지 않게
 let last = performance.now();
-document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) persist(); });
+document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) { persist(); pause(); } });
 
 const loop = now => {
   const dt = Math.min(0.05, (now - last) / 1000);

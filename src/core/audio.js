@@ -136,7 +136,7 @@ const RAW = {
     const f = 1400 + Math.min(combo, 40) * 28 + (Math.random() - 0.5) * 60;
     osc(E, t, f, { r: 0.05, vol: 0.022 }); osc(E, t, f * 2, { wave: 'triangle', r: 0.07, vol: 0.012 });
   },
-  comboTier: (E, t, tier) => [523, 659, 784, 1047, 1319].slice(0, 2 + tier).forEach((f, i) => osc(E, t + i * 0.055, f, { r: 0.12, vol: 0.05 })),
+  comboTier: (E, t, tier) => { [523, 659, 784, 1047, 1319].slice(0, 2 + tier).forEach((f, i) => osc(E, t + i * 0.055, f, { r: 0.12, vol: 0.05 })); if (tier >= 1) RAW.crash(E, t); },
   tick: (E, t, k) => osc(E, t, 700 + k * 900, { r: 0.03, vol: 0.02 }),
   roar: (E, t) => roarRaw(E, t, 0.45),
   dragonRoar: (E, t, len) => roarRaw(E, t, len),
@@ -153,6 +153,10 @@ const RAW = {
   pass: (E, t) => [659, 784, 988, 1319].forEach((f, i) => osc(E, t + i * 0.08, f, { wave: 'p25', r: i === 3 ? 0.5 : 0.12, vol: 0.06, send: 0 })),
   fail: (E, t) => [392, 330, 262].forEach((f, i) => osc(E, t + i * 0.14, f, { wave: 'triangle', r: i === 2 ? 0.5 : 0.14, vol: 0.08 })),
   relic: (E, t) => { osc(E, t, 880, { wave: 'triangle', to: 1320, r: 0.3, vol: 0.06 }); osc(E, t + 0.1, 1320, { wave: 'triangle', r: 0.35, vol: 0.04, verb: 0.3 }); },
+  crash: (E, t) => { nz(E, t, 1.3, { type: 'highpass', f: 5200, q: 0.4, vol: 0.09, verb: 0.3 }); nz(E, t, 0.4, { type: 'bandpass', f: 3000, q: 0.5, vol: 0.06 }); },
+  heart: (E, t, k = 0) => { osc(E, t, 70, { wave: 'sine', to: 40, r: 0.18, vol: 0.45 + k * 0.1 }); osc(E, t + 0.16, 62, { wave: 'sine', to: 38, r: 0.2, vol: 0.32 + k * 0.1 }); osc(E, t, 180, { wave: 'triangle', to: 90, r: 0.06, vol: 0.08 }); },
+  pop: (E, t) => osc(E, t, 520, { wave: 'p25', to: 1040, slideT: 0.05, r: 0.07, vol: 0.04 }),
+  pause: (E, t) => { osc(E, t, 880, { wave: 'p25', r: 0.06, vol: 0.04 }); osc(E, t + 0.07, 660, { wave: 'p25', r: 0.1, vol: 0.04 }); },
   buy: (E, t) => { osc(E, t, 660, { r: 0.12, vol: 0.05, to: 1320 }); osc(E, t + 0.05, 990, { wave: 'triangle', r: 0.25, vol: 0.05, to: 1485 }); },
 };
 
@@ -217,12 +221,15 @@ const TRACKS = {
     drums: bar => (bar === 15 ? DR.fill : bar >= 8 ? DR.b : DR.a),
     step(E, t, s, ch, sd, bar) {
       if (s % 2 === 0) osc(E, t, (ch[0] / 4) * (s % 4 === 2 ? 2 : 1), { wave: 'triangle', a: 0.002, hold: sd * 1.2, r: 0.04, vol: 0.32, out: E.mus });
-      if (bar >= 4) osc(E, t, tone(ch, [0, 1, 2, 3, 2, 1, 2, 3][s % 8]) * 2, { wave: 'p25', a: 0.002, r: sd * 0.9, vol: 0.022, out: E.mus, send: 0.15 });
+      if (bar >= 4 || inten >= 1) osc(E, t, tone(ch, [0, 1, 2, 3, 2, 1, 2, 3][s % 8]) * 2, { wave: 'p25', a: 0.002, r: sd * 0.9, vol: 0.022, out: E.mus, send: 0.15 });
+      if (inten >= 1 && s % 2 === 1) hat(E, t, 0.02, 0.6);
+      if (inten >= 2 && s % 4 === 3) osc(E, t, ch[0] / 2, { wave: 'triangle', a: 0.002, hold: sd * 0.5, r: 0.03, vol: 0.2, out: E.mus });
       const ev = this.lead[bar][s];
       if (ev) {
         const d = ev.len * sd;
         osc(E, t, ev.n, { wave: 'p12', a: 0.004, hold: d * 0.8, r: 0.07, vol: 0.06, out: E.mus, send: 0.28, vib: d > 0.25 ? [5.5, 0.012] : 0 });
         osc(E, t, ev.n, { wave: 'p25', a: 0.004, hold: d * 0.8, r: 0.07, vol: 0.02, detune: 9, out: E.mus });
+        if (inten >= 2) osc(E, t, ev.n * 2, { wave: 'p25', a: 0.004, hold: d * 0.8, r: 0.07, vol: 0.018, out: E.mus, send: 0.3 });
       }
     },
   },
@@ -241,7 +248,9 @@ const TRACKS = {
         const d = ev.len * sd;
         osc(E, t, ev.n, { wave: 'p25', a: 0.003, hold: d * 0.85, r: 0.06, vol: 0.055, out: E.mus, send: 0.22, vib: d > 0.22 ? [6.5, 0.015] : 0 });
         osc(E, t, ev.n / 2, { wave: 'p12', a: 0.003, hold: d * 0.85, r: 0.06, vol: 0.025, out: E.mus });
+        if (inten >= 2) osc(E, t, ev.n * 2, { wave: 'p12', a: 0.003, hold: d * 0.85, r: 0.06, vol: 0.016, out: E.mus, send: 0.3 });
       }
+      if (inten >= 1 && s % 4 === 2) snare(E, t, 0.35);
     },
   },
 };
@@ -258,6 +267,8 @@ const playStep = (E, tr, step, t, sd) => {
   tr.step(E, t, s, ch, sd, bar);
 };
 
+let inten = 0; // 음악 강도(콤보): 0 기본 · 1 하이햇·아르페지오 추가 · 2 리드 옥타브·베이스 당김
+export const intensity = n => { inten = n; };
 let cur = null, want = null, step = 0, nextT = 0, tempoMul = 1, timer = null;
 const tick = () => {
   if (!E || !cur) return;
@@ -294,6 +305,9 @@ export const musicStop = (sweep = 0.45) => {
 
 // 마지막 몇 초: 템포를 올려 긴장감
 export const hurry = on => { tempoMul = on ? 1.14 : 1; };
+// 일시정지: 소리 전체를 멈춘다
+let held = false;
+export const pauseAudio = on => { held = on; if (!AC) return; (on ? AC.suspend() : AC.resume()).catch(() => {}); };
 
 export const applyAudioPrefs = () => { if (E) E.mus.gain.value = save.bgm === false ? 0 : 0.6; };
 
@@ -308,7 +322,7 @@ export const unlock = () => {
 // 앱을 내리면 소리도 멈춘다
 document.addEventListener('visibilitychange', () => {
   if (!AC) return;
-  if (document.hidden) AC.suspend().catch(() => {}); else AC.resume().catch(() => {});
+  if (document.hidden) AC.suspend().catch(() => {}); else if (!held) AC.resume().catch(() => {});
 });
 
 // 개발·미리듣기용: 곡이나 효과음을 오프라인으로 렌더링
