@@ -30,7 +30,18 @@ body {
 .ov[hidden] { display: none; }
 .ov.top { justify-content: flex-start; }
 .btn { font: inherit; font-size: 16px; background: var(--gold); color: #2a1500; border: 0; box-shadow: inset 0 -4px 0 var(--gold2); padding: 12px 22px 14px; min-height: 44px; cursor: pointer; }
-.btn:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--gold2); }
+.btn { transition: transform .06s, filter .06s, box-shadow .06s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.btn:active, .btn.press { transform: translateY(3px) scale(.97); box-shadow: inset 0 -1px 0 var(--gold2); filter: brightness(1.18); }
+.btn.ghost.press, .btn.ghost:active { box-shadow: none; color: var(--ink); background: rgba(255,210,63,.12); }
+.btn.ad.press, .btn.ad:active { box-shadow: inset 0 -1px 0 #2f8a3a; }
+.btn.off { background: #3a2a55; color: #8a7fa3; box-shadow: inset 0 -4px 0 #24183a; }
+.btn.off.press { transform: none; filter: none; }
+.btn.deny { animation: deny .3s; }
+@keyframes deny { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.card { transition: transform .06s, border-color .06s; -webkit-tap-highlight-color: transparent; }
+.card.press, .card:active { transform: scale(.97); border-color: var(--gold); background: #2a1c44; }
+.nd { -webkit-tap-highlight-color: transparent; }
+.nd.press i { transform: rotate(45deg) scale(.82); filter: brightness(1.5); transition: transform .06s; }
 .btn:focus-visible, .nd:focus-visible, .card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .btn.ghost { background: transparent; color: var(--dim); box-shadow: none; font-size: 13px; padding: 8px; }
 .btn[disabled] { background: #3a2a55; color: #8a7fa3; box-shadow: inset 0 -4px 0 #24183a; cursor: default; transform: none; }
@@ -120,3 +131,9 @@ h2 { font-family: 'Galmuri14', 'Galmuri11', monospace; font-size: 26px; line-hei
 .mob img { height: 40px; image-rendering: pixelated; }
 .mob b { font-size: 11px; }
 .mob .sub { font-size: 9px; line-height: 1.3; }
+
+/* 발톱 진화 미리보기 */
+.clawpv { display: flex; align-items: center; gap: 6px; justify-content: center; }
+.clawpv img { height: 30px; image-rendering: pixelated; }
+.clawpv img.up { filter: drop-shadow(0 0 4px #ffd23f); }
+.clawpv small { font-size: 10px; color: #ffd23f; }

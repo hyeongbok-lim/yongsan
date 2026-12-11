@@ -10,6 +10,7 @@ import { dropChance, rollTreasure, TGRADE } from '../data/treasures.js';
 import { fmt } from '../core/format.js';
 import { hoardHeight } from '../art/hoard.js';
 import { stats, targetFor, isBossRound } from './stats.js';
+import { clawStage, STAGE_NAME, STAGE_COLOR } from '../data/clawStages.js';
 import { game } from './state.js';
 
 const { W, H, HOARD_X: HX, HOARD_Y: HY, FLOOR_TOP } = VIEW;
@@ -17,7 +18,6 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 // 발톱 단계(공격력 기준): 0 기본 · 1 달아오름 · 2 불꽃 · 3 마력. 그림·소리·흔들림이 같이 커진다.
 export const clawTier = st => (st.dmg >= 13 ? 3 : st.dmg >= 8 ? 2 : st.dmg >= 4 ? 1 : 0);
-export const TIER_NAME = ['', '달아오른 발톱', '불꽃 발톱', '마력의 발톱'];
 const ROCK = ['#3a2852', '#55407a', '#6e5698', '#2a1c3c', '#8a72b0'];
 
 let onFinish = () => {};
@@ -59,13 +59,19 @@ export const newRound = () => {
   };
   game.R.hoard = game.R.disp = Math.round(game.R.target * st.startGold);
   if (save.summonGolden) { save.summonGolden = false; game.R.summon = 1.2; }
-  const tier = clawTier(st);
-  if (tier > (save.seenTier || 0)) { save.seenTier = tier; game.R.tierUp = tier; }
+  // 이번 라운드에 처음 풀리는 도둑이 있으면 예고
+  const fresh = Object.entries(THIEVES).filter(([k, T]) => T.from === r && T.weight > 0 && !(save.seenThieves || {})[k]);
+  if (fresh.length) game.R.teaser = 1.4;
+  const stg = clawStage(st.dmg);
+  if (stg > (save.seenStage || 0)) { save.seenStage = stg; game.R.stageUp = stg; }
   game.mode = 'play'; hurry(false); intensity(0); game.paused = false;
 };
 
 // 가중치로 도둑 종류 고르기
 const pickType = r => {
+  // 이번 라운드에 막 풀린 도둑을 아직 못 봤으면 3초 뒤 먼저 보여 준다
+  const fresh = Object.entries(THIEVES).find(([k, T]) => T.from === r && T.weight > 0 && !(save.seenThieves || {})[k]);
+  if (fresh && game.R.t > 3) return fresh[0];
   const pool = Object.entries(THIEVES).filter(([, T]) => T.weight > 0 && T.from <= r);
   let x = Math.random() * pool.reduce((a, [, T]) => a + T.weight, 0);
   for (const [k, T] of pool) { x -= T.weight; if (x < 0) return k; }
@@ -110,9 +116,9 @@ const spawn = () => {
   const seen = save.seenThieves || (save.seenThieves = {});
   if (!seen[k] && save.round > 1) {
     seen[k] = 1;
-    text(135, 140, '새 도둑: ' + t.T.name, '#fff3a0', 12, 2.4);
-    text(135, 156, t.T.d, '#d8c8a8', 8, 2.4);
-    game.slow = 0.45; SFX.relic();
+    text(135, 140, '새 도둑 등장! ' + t.T.name, '#fff3a0', 12, 2.6);
+    text(135, 156, t.T.d, '#d8c8a8', 8, 2.6);
+    game.slow = 0.35; SFX.relic(); t.spot = 2.4;
   } else seen[k] = 1;
   if (t.T.jackpot) { text(t.side < 0 ? 40 : 230, t.y - 14, '황금 도둑!', '#ffd23f', 11); SFX.golden(); }
 };
@@ -544,7 +550,8 @@ export const update = dt => {
     if (!R.hurry && R.dur - R.t < 6) { R.hurry = true; hurry(true); }
     { const left = Math.ceil((R.dur - R.t) / R.speed); if (left <= 5 && left >= 1 && left !== R.beat) { R.beat = left; SFX.heart(5 - left); if (left <= 3) { text(135, 120, String(left), '#ff6b5a', 30, 0.8); game.shake = Math.max(game.shake, 2 + (3 - left)); } } }
     intensity(R.combo >= 25 ? 2 : R.combo >= 10 ? 1 : 0);
-    if (R.tierUp && R.t > 0.6) { text(135, 312, TIER_NAME[R.tierUp] + '!', ['#fff', '#ffb060', '#ff7a40', '#d8a8ff'][R.tierUp], 14, 1.6); R.tierUp = 0; game.shake = 4; SFX.relic(); }
+    if (R.teaser && R.t > R.teaser) { R.teaser = 0; text(135, 140, '새로운 도둑이 냄새를 맡았다…', '#c9b8ff', 10, 1.8); SFX.whoosh(); }
+    if (R.stageUp && R.t > 0.6) { text(135, 312, `발톱 진화: ${STAGE_NAME[R.stageUp]}!`, STAGE_COLOR[R.stageUp], 13, 1.8); R.stageUp = 0; game.shake = 4; SFX.relic(); }
     if (R.t >= R.dur) wakeUp();
   }
 

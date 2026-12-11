@@ -87,7 +87,7 @@ export const BALANCE = {
 
   golden: { chance: 0.01, perLv: 0.005, luckyMul: 2 },
   // 비늘 비용 = base × tierGrowth^깊이(심장에서 몇 칸) × (역린 bigMul) × levelGrowth^단계
-  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.035 },
+  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.038 },
 
   // 특수 기술
   tech: {

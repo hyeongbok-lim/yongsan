@@ -158,6 +158,8 @@ const RAW = {
   crash: (E, t) => { nz(E, t, 1.3, { type: 'highpass', f: 5200, q: 0.4, vol: 0.09, verb: 0.3 }); nz(E, t, 0.4, { type: 'bandpass', f: 3000, q: 0.5, vol: 0.06 }); },
   heart: (E, t, k = 0) => { osc(E, t, 70, { wave: 'sine', to: 40, r: 0.18, vol: 0.45 + k * 0.1 }); osc(E, t + 0.16, 62, { wave: 'sine', to: 38, r: 0.2, vol: 0.32 + k * 0.1 }); osc(E, t, 180, { wave: 'triangle', to: 90, r: 0.06, vol: 0.08 }); },
   pop: (E, t) => osc(E, t, 520, { wave: 'p25', to: 1040, slideT: 0.05, r: 0.07, vol: 0.04 }),
+  tap: (E, t) => { osc(E, t, 1500, { wave: 'p25', to: 900, slideT: 0.03, r: 0.035, vol: 0.035 }); },
+  deny: (E, t) => { osc(E, t, 180, { wave: 'p25', r: 0.08, vol: 0.06 }); osc(E, t + 0.09, 140, { wave: 'p25', r: 0.12, vol: 0.06 }); },
   pause: (E, t) => { osc(E, t, 880, { wave: 'p25', r: 0.06, vol: 0.04 }); osc(E, t + 0.07, 660, { wave: 'p25', r: 0.1, vol: 0.04 }); },
   buy: (E, t) => { osc(E, t, 660, { r: 0.12, vol: 0.05, to: 1320 }); osc(E, t + 0.05, 990, { wave: 'triangle', r: 0.25, vol: 0.05, to: 1485 }); },
 };

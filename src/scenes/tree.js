@@ -9,6 +9,18 @@ import { game } from '../game/state.js';
 import { go } from './router.js';
 import { emit } from '../core/events.js';
 import { DRAGONS, currentDragon } from '../data/lineage.js';
+import { stats } from '../game/stats.js';
+import { clawStage, clawThumb, STAGE_NAME } from '../art/claw.js';
+
+// 공격력을 올리는 비늘: 한 단계 더 사면 발톱 그림이 어떻게 바뀌는지
+const clawPreview = (s, L) => {
+  if (!(s.fx.dmg || (s.up && s.up.dmg && L >= 1)) || L >= s.max) return '';
+  const now = clawStage(stats().dmg);
+  save.sk[s.id] = L + 1; const next = clawStage(stats().dmg); save.sk[s.id] = L; if (!L) delete save.sk[s.id];
+  const a = clawThumb(now), b = clawThumb(next);
+  if (!a) return '';
+  return `<div class="clawpv"><img src="${a}" alt=""><span>${next > now ? '→' : '·'}</span><img src="${b}" alt="" class="${next > now ? 'up' : ''}"><small>${next > now ? `${STAGE_NAME[next]}로 진화` : `${STAGE_NAME[now]}`}</small></div>`;
+};
 
 const cost = s => skillCost(s, lv(s.id));
 const isOpen = s => s.id === 'heart' || s.from.some(f => lv(f) > 0);
@@ -64,23 +76,30 @@ export const tree = () => {
     <div class="det">
       <div class="row"><b class="gold">${s.full}</b><span>Lv ${L}/${s.max}</span></div>
       <p><span style="color:${part.c}">${part.n}</span> · ${s.d}</p>
+      ${clawPreview(s, L)}
       <p>${maxed ? effectText(s, L) + ' (최대)' : `${L ? effectText(s, L) + ' → ' : ''}<b style="color:#f3e9d2">${effectText(s, L + 1)}</b>`}</p>
-      <div class="row"><span>${!ok ? '이어진 비늘을 먼저 여세요' : maxed ? '완성' : '비용 ' + gold(c)}</span><button class="btn" id="buy" ${canBuy ? '' : 'disabled'}>강화</button></div>
+      <div class="row"><span>${!ok ? '이어진 비늘을 먼저 여세요' : maxed ? '완성' : '비용 ' + gold(c)}</span><button class="btn${canBuy ? '' : ' off'}" id="buy" ${maxed ? 'disabled' : ''}>강화</button></div>
     </div>
     ${relicText ? `<p class="sub tiny">${relicText}</p>` : ''}
     ${canAwake ? `<button class="btn ad" id="awake">${confirmAwake ? `정말 깨울까요? 금화·비늘이 초기화돼요` : `${D.n} 완성! ${next.n} 깨우기 (${D.bonus} 영구)`}</button>` : ''}
-    <div class="actions"><button class="btn" id="go">${save.round}라운드 시작</button><button class="btn ghost" id="wp">${confirmWipe ? '한 번 더 누르면 삭제' : '초기화'}</button></div>`, { fit: true });
+    <div class="actions"><button class="btn ghost" id="back">뒤로</button><button class="btn" id="go">${save.round}라운드 시작</button><button class="btn ghost" id="wp">${confirmWipe ? '한 번 더 누르면 삭제' : '초기화'}</button></div>`, { fit: true });
   fitTree();
   justBought = null;
 
   $$('.nd').forEach(b => { b.onclick = () => { sel = b.dataset.k; confirmWipe = false; tree(); }; });
   on('#buy', () => {
-    if (!canBuy) return;
+    if (!canBuy) {
+      const b = ov.querySelector('#buy'); b.classList.remove('deny'); void b.offsetWidth; b.classList.add('deny'); SFX.deny();
+      const why = ov.querySelector('.det .row:last-child span');
+      if (why && ok) why.innerHTML = `<b class="red">${gold(c - save.wallet)} 부족</b>`;
+      return;
+    }
     save.wallet -= c; save.sk[s.id] = L + 1; persist(); SFX.buy(); emit('buy');
     justBought = s.id;
     if (partFill(s.p) >= 1) SFX.pass();
     tree();
   });
+  on('#back', () => { confirmWipe = false; confirmAwake = false; go('title'); });
   on('#go', () => { confirmWipe = false; confirmAwake = false; go('play'); });
   on('#awake', () => {
     if (!confirmAwake) { confirmAwake = true; tree(); return; }

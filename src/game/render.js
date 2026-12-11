@@ -13,7 +13,7 @@ import { currentDragon } from '../data/lineage.js';
 import { spr, FRAMES } from '../art/sprites.js';
 import { mobArt } from '../art/mobs.js';
 import { stageArt, hoardStage } from '../art/stage.js';
-import { clawArt } from '../art/claw.js';
+import { clawArt, clawSet, clawStage } from '../art/claw.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
 import { game } from './state.js';
 import { clawPos, comboMul, clawInterval, clawTier } from './round.js';
@@ -80,6 +80,14 @@ const drawThief = t => {
   if (t.stun > 0) ctx.globalAlpha *= 0.7;
   ctx.drawImage(im, (-im.width / 2) | 0, 0);
   ctx.restore();
+  // 첫 등장 스포트라이트: 빛기둥 + 위아래로 까딱이는 화살표
+  if (t.spot > 0) {
+    t.spot -= 1 / 60;
+    const a = Math.min(1, t.spot);
+    ctx.fillStyle = `rgba(255,243,160,${0.16 * a})`; ctx.fillRect(x - w * 0.6, 0, w * 1.2, y);
+    const ay = y - alt - hh - 10 + Math.round(Math.sin(game.tm * 10) * 3);
+    ctx.fillStyle = `rgba(255,243,160,${a})`; for (let i = 0; i < 6; i++) ctx.fillRect(x - 6 + i, ay - 6 + i, 12 - i * 2, 1);
+  }
   // 주술사가 씌운 보호막
   if (t.sh && !t.T.shield) { ctx.strokeStyle = `rgba(143,255,192,${0.55 + 0.25 * Math.sin(game.tm * 8)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y - alt - hh / 2, w * 0.62, hh * 0.62, 0, 0, 7); ctx.stroke(); }
   ctx.globalAlpha = 1;
@@ -216,7 +224,8 @@ const drawClaws = () => {
       ctx.drawImage(im, X(q.x) - (im.width >> 1), X(q.y - lift) - im.height + (pressed ? 6 : 4));
       continue;
     }
-    const im = scaled(stuck ? clawArt.hit : down ? clawArt.mid : clawArt.up, sc);
+    const set = clawSet(clawStage(st.dmg));
+    const im = scaled(stuck ? set.hit : down ? set.mid : set.up, sc);
     const w = im.width, h = im.height, x0 = X(q.x) - (w >> 1), y0 = X(q.y - (stuck ? 0 : lift)) - h + 6 + (stuck ? 4 : 0);
     const cx = x0 + w / 2, cy = y0 + h * 0.55;
     // 기운(공격력 단계)

@@ -14,6 +14,7 @@ import { hide } from './ui/overlay.js';
 import { game } from './game/state.js';
 import { newRound, update, text, setOnFinish } from './game/round.js';
 import { draw, PAUSE_BTN } from './game/render.js';
+import { HAPTIC } from './core/haptics.js';
 import { register, go, onGo } from './scenes/router.js';
 import { title } from './scenes/title.js';
 import { result } from './scenes/result.js';
@@ -113,6 +114,19 @@ const steer = dt => {
   c.ty = Math.max(VIEW.CLAW_MIN_Y, Math.min(VIEW.H - 8, c.ty + (dy / d) * SPEED * dt));
   c.x = c.tx; c.y = c.ty; // 조이스틱 조작 중에는 따라오는 지연 없이 바로
 };
+
+// 메뉴 단추 누름 표시: 누르는 동안 눌린 모양 + 짧은 클릭음 + 가벼운 진동(화면이 바로 바뀌어도 눌린 걸 알 수 있게)
+const PRESSABLE = '.btn, .nd, .card, .mob';
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest && e.target.closest(PRESSABLE);
+  if (!b || b.disabled) return;
+  unlock(); b.classList.add('press');
+  if (!b.classList.contains('off')) { SFX.tap(); HAPTIC.tap(); }
+}, true);
+const unpress = () => document.querySelectorAll('.press').forEach(b => b.classList.remove('press'));
+document.addEventListener('pointerup', unpress, true);
+document.addEventListener('pointercancel', unpress, true);
+document.addEventListener('touchstart', () => {}, { passive: true }); // iOS에서 :active가 먹게
 
 // 백그라운드로 가면 오래 멈춘 뒤 돌아와도 한 번에 시간이 튀지 않게
 let last = performance.now();
