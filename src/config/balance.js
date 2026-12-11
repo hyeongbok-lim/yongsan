@@ -1,5 +1,6 @@
 // 밸런스 테이블: 게임의 모든 수치를 이 파일 한 곳에서 조정한다.
-// 기준점은 프로토타입(내부 해상도 270px) 수치.
+// 기준점은 프로토타입(내부 해상도 270px) 수치. 바꾼 뒤에는 `npm run sim`으로 확인한다.
+// 2단계 기준(봇 시뮬레이션): 1~3라운드 통과율 100%, 비늘 13개를 다 열면 25~29라운드에서 벽.
 
 export const VIEW = {
   W: 270,
@@ -11,8 +12,36 @@ export const VIEW = {
 };
 
 export const BALANCE = {
-  // 용의 탐욕(라운드 목표) = base × growth^(라운드-1) × 심장 비늘 보정
-  target: { base: 110, growth: 1.32 },
+  // 용의 탐욕(라운드 목표) = base × growth^(라운드-1) × early[라운드] × 심장 비늘 보정
+  // early: 1~3라운드는 거의 실패하지 않게 낮춘다
+  target: { base: 110, growth: 1.6, early: [0.7, 0.8, 0.9] },
+
+  // 보스 라운드(용사 파티)
+  boss: {
+    every: 5,          // N라운드마다
+    spawnAt: 4,        // 라운드 시작 후 등장(초)
+    hpGrowth: 1.55,    // 보스 라운드마다 체력 배율
+    lootGrowth: 1.5,
+    stabEvery: 3,      // 용사가 용 앞에서 찌르는 주기(초)
+    stabGauge: 3,      // 한 번 찌를 때 수면 게이지가 앞당겨지는 시간(초)
+    stabY: 238,        // 이 높이까지 올라오면 용을 찌른다
+    squires: 2,
+    targetMul: 0.85,   // 보스 라운드는 목표를 조금 낮춘다
+    spawnRateMul: 0.7, // 일반 도둑 침입 빈도
+  },
+
+  // 라운드 중 이벤트
+  events: {
+    toss:  { from: 2, chance: 0.5, warn: 1.0 },          // 뒤척임: 한쪽을 불길로 쓸어 처치
+    talk:  { from: 3, chance: 0.45, dur: 6, speed: 1.6, goldMul: 2 }, // 잠꼬대: 게이지 빨라지는 대신 금화 2배
+  },
+
+  // 땅굴·그림자 도둑 주기(초)
+  burrow: { up: 1.6, down: 1.2, speedMul: 1.3 },
+  shadow: { show: 0.9, hide: 1.4 },
+
+  // 첫 플레이 후킹: 첫 도둑이 금화를 많이 들고 온다
+  firstThiefLootMul: 8,
 
   round: {
     duration: 60,      // 초
@@ -36,9 +65,11 @@ export const BALANCE = {
 
   thief: {
     lootGrowth: 1.22,  // 라운드마다 도둑이 들고 오는 금화 배율
-    hpGrowth: 0.15,    // 라운드마다 체력 +15%
+    hpGrowth: 1.11,    // 라운드마다 체력 ×1.11 (후반엔 공격력 성장이 필요해짐)
     lootJitter: [0.8, 1.2],
-    stealMul: 1.5,     // 보물산에서 훔치는 양 = loot × stealMul
+    stealMul: 1.5,
+    grabInner: 10,     // 훔치는 지점: 보물산 중심에서 최소 거리(px)
+    grabSpread: 1.3,   // 산 높이 1px당 훔치는 지점이 바깥으로 벌어지는 정도     // 보물산에서 훔치는 양 = loot × stealMul
     escapeSpeedMul: 1.15,
     maxOnScreen: 40,
   },
@@ -50,7 +81,10 @@ export const BALANCE = {
     jitter: [0.6, 1.4],
   },
 
-  golden: { chance: 0.01, perLv: 0.01, luckyMul: 3 },
-  combo: { window: 1.6, base: 0.03, perLv: 0.02 },
+  golden: { chance: 0.01, perLv: 0.005, luckyMul: 2 },
+  // 비늘 비용 = 기본 비용 × costMul × costGrowth^단계
+  skills: { costMul: 4, costGrowth: 2.2 },
+
+  combo: { window: 1.6, base: 0.03, perLv: 0.02, cap: 40 }, // cap: 배율에 반영되는 최대 콤보 수
   tail: { every: 7, push: 14 },
 };

@@ -1,16 +1,28 @@
-// 유물 3개 중 1개 선택 (3라운드 통과마다)
-import { RELICS } from '../data/relics.js';
+// 유물 3개 중 1개 선택 (3라운드 통과마다). 등급이 높을수록 덜 나온다.
+import { RELICS, GRADE } from '../data/relics.js';
 import { save, persist, hasRelic } from '../core/save.js';
 import { SFX } from '../core/audio.js';
 import { show, $$ } from '../ui/overlay.js';
 import { go } from './router.js';
 
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const WEIGHT = { 1: 6, 2: 3, 3: 1 };
+
+// 가중치 비복원 추출
+const draw = (pool, n) => {
+  const left = [...pool], out = [];
+  while (out.length < n && left.length) {
+    let x = Math.random() * left.reduce((a, r) => a + WEIGHT[r.g], 0);
+    const i = left.findIndex(r => (x -= WEIGHT[r.g]) < 0);
+    out.push(left.splice(i < 0 ? 0 : i, 1)[0]);
+  }
+  return out;
+};
 
 export const relics = () => {
-  const pool = shuffle(RELICS.filter(r => !hasRelic(r.id))).slice(0, 3);
+  const pool = draw(RELICS.filter(r => !hasRelic(r.id)), 3);
   if (!pool.length) return go('tree');
   show(`<h2 class="gold">유물 발견</h2><p class="sub">하나를 고르세요. 분노하기 전까지 유지됩니다</p>
-    <div class="cards">${pool.map(r => `<button class="card" data-r="${r.id}"><b>${r.n}</b>${r.d}</button>`).join('')}</div>`);
+    <div class="cards">${pool.map(r => `<button class="card" data-r="${r.id}" style="border-color:${GRADE[r.g].c}55">
+      <b style="color:${GRADE[r.g].c}">${r.n} <small style="font-weight:400;opacity:.8">${GRADE[r.g].n}</small></b>${r.d}</button>`).join('')}</div>`);
   $$('.card').forEach(b => { b.onclick = () => { save.relics.push(b.dataset.r); persist(); SFX.relic(); go('tree'); }; });
 };

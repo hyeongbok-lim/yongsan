@@ -2,7 +2,7 @@
 // 비용은 단계마다 ×COST_GROWTH. big은 역린(판도를 바꾸는 큰 노드).
 import { BALANCE } from '../config/balance.js';
 
-export const COST_GROWTH = 1.6;
+export const skillCost = (s, level) => Math.round(s.c * BALANCE.skills.costMul * BALANCE.skills.costGrowth ** level);
 
 export const SKILLS = [
   { id: 'heart',  n: '심장', full: '심장 비늘',        max: 5, c: 60,   x: 50, y: 50, d: '용의 탐욕 목표를 낮춘다', e: l => `목표 -${5 * l}%` },
@@ -13,7 +13,7 @@ export const SKILLS = [
   { id: 'crit',   n: '눈',   full: '용의 눈',          max: 5, c: 90,   x: 50, y: 34, d: '치명타 확률', e: l => `치명타 ${5 + 5 * l}%` },
   { id: 'combo',  n: '콤보', full: '사냥 본능',         max: 5, c: 140,  x: 35, y: 21, d: '연속 처치 보너스', e: l => `콤보당 +${3 + 2 * l}%` },
   { id: 'bounty', n: '뿔',   full: '황금 뿔',          max: 5, c: 110,  x: 65, y: 21, d: '도둑이 떨구는 금화', e: l => `금화 +${20 * l}%` },
-  { id: 'golden', n: '황금', full: '황금 냄새',         max: 3, c: 400,  x: 65, y: 7,  d: '황금 도둑 등장 확률', e: l => `황금 도둑 ${1 + l}%` },
+  { id: 'golden', n: '황금', full: '황금 냄새',         max: 3, c: 400,  x: 65, y: 7,  d: '황금 도둑 등장 확률', e: l => `황금 도둑 ${(1 + 0.5 * l).toFixed(1)}%` },
   { id: 'range',  n: '날개', full: '넓은 날개',         max: 5, c: 50,   x: 69, y: 58, d: '내려찍는 범위', e: l => `범위 +${12 * l}%` },
   { id: 'guard',  n: '수호', full: '두꺼운 비늘',       max: 5, c: 120,  x: 82, y: 71, d: '도둑이 훔치는 양을 줄인다', e: l => `훔치는 양 -${Math.round((1 - 0.88 ** l) * 100)}%` },
   { id: 'sleep',  n: '수면', full: '깊은 잠',          max: 5, c: 80,   x: 50, y: 67, d: '라운드 시간이 길어진다', e: l => `라운드 ${60 + 5 * l}초` },

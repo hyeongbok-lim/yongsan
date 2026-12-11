@@ -1,5 +1,5 @@
 // 스킬트리: 용 실루엣 위의 비늘을 사서 채운다.
-import { SKILLS, LINKS, COST_GROWTH, skillById, DRAGON_SILHOUETTE } from '../data/skills.js';
+import { SKILLS, LINKS, skillCost, skillById, DRAGON_SILHOUETTE } from '../data/skills.js';
 import { relicById } from '../data/relics.js';
 import { save, persist, lv, resetSave } from '../core/save.js';
 import { gold } from '../core/format.js';
@@ -8,7 +8,7 @@ import { show, on, $$ } from '../ui/overlay.js';
 import { game } from '../game/state.js';
 import { go } from './router.js';
 
-const cost = s => Math.round(s.c * COST_GROWTH ** lv(s.id));
+const cost = s => skillCost(s, lv(s.id));
 const isOpen = s => s.id === 'heart' || LINKS.some(([a, b]) => (a === s.id && lv(b)) || (b === s.id && lv(a)));
 
 let sel = 'heart';

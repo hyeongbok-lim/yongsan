@@ -9,7 +9,7 @@ import { DRAGON_IMG } from '../art/dragon.js';
 import { spr } from '../art/sprites.js';
 import { hoardImage } from '../art/hoard.js';
 import { game } from './state.js';
-import { clawPos, moundH } from './round.js';
+import { clawPos, moundH, comboMul } from './round.js';
 
 const { W, H, HOARD_X: HX, HOARD_Y: HY } = VIEW;
 
@@ -27,17 +27,52 @@ const label = (s, x, y, c, z = 9, al = 'center', w = 700) => {
 const drawThief = t => {
   const f = Math.floor(t.an) % 2, im = spr[t.T.spr + f + (t.fl > 0 ? 'W' : '')];
   const w = im.width, hh = im.height, x = Math.round(t.x), y = Math.round(t.y);
+  const reveal = game.st.reveal;
+  // 땅굴 도둑이 숨은 동안: 흙더미만 보인다
+  if (t.T.burrow && t.hidden) {
+    ctx.drawImage(spr.mound, x - 5, y - 5);
+    if (Math.floor(game.tm * 10) % 3 === 0) { ctx.fillStyle = '#5a4430'; ctx.fillRect(x - 6 + ((game.tm * 37) % 12 | 0), y - 6, 1, 1); }
+    if (!reveal) return;
+    ctx.globalAlpha = 0.45;
+  }
+  if (t.T.shadow) ctx.globalAlpha = t.hidden ? (reveal ? 0.5 : 0.12 + 0.06 * Math.sin(game.tm * 9)) : 0.85;
   ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - 5, y - 1, 10, 2);
   ctx.save(); ctx.translate(x, y - hh);
   if ((t.out ? -t.side : t.side) < 0) ctx.scale(-1, 1);
+  if (t.T.steal > 1) ctx.drawImage(spr.bigsack, -12, 1);
   ctx.drawImage(im, (-w / 2) | 0, 0);
   ctx.restore();
+  ctx.globalAlpha = 1;
   if (t.sh) ctx.drawImage(spr.shield, x + (t.side < 0 ? 3 : -11), y - 11);
   if (t.carry) ctx.drawImage(spr.sack, x - 3, y - hh - 5);
   if (t.T.jackpot && Math.floor(game.tm * 8) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y - hh - 2, 1, 1); }
-  if (t.mhp > 1) {
-    ctx.fillStyle = '#000'; ctx.fillRect(x - 6, y - hh - 4, 12, 2);
-    ctx.fillStyle = '#e04858'; ctx.fillRect(x - 6, y - hh - 4, (12 * t.hp / t.mhp) | 0, 2);
+  if (t.T.leader) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 1, y - hh - 8, 3, 2); ctx.fillRect(x - 3, y - hh - 7, 1, 1); ctx.fillRect(x + 3, y - hh - 7, 1, 1); }
+  if (t.mhp > 1 && !t.T.leader) {
+    const bw = t.T.boss ? 16 : 12;
+    ctx.fillStyle = '#000'; ctx.fillRect(x - bw / 2, y - hh - 4, bw, 2);
+    ctx.fillStyle = '#e04858'; ctx.fillRect(x - bw / 2, y - hh - 4, (bw * Math.max(0, t.hp) / t.mhp) | 0, 2);
+  }
+};
+
+// 뒤척임(경고 → 불길), 잠꼬대(화면 금빛)
+const drawEvents = () => {
+  const { R, tm } = game;
+  if (R.talkT > 0) {
+    ctx.fillStyle = `rgba(255,210,63,${0.06 + 0.04 * Math.sin(tm * 6)})`; ctx.fillRect(0, 0, W, H);
+  }
+  if (R.toss) {
+    const s = R.toss.side, x0 = s < 0 ? 0 : HX, warn = !R.toss.fired;
+    if (warn) {
+      ctx.fillStyle = `rgba(224,72,88,${0.12 + 0.12 * (Math.floor(tm * 10) % 2)})`; ctx.fillRect(x0, 220, HX, H - 220);
+      label(s < 0 ? '◀ 불길' : '불길 ▶', s < 0 ? 40 : 230, 300, '#ffb060', 10);
+    } else {
+      const k = Math.min(1, (R.toss.t - 1.0) / 0.6);
+      for (let y = 220; y < H; y += 4) {
+        const flick = Math.sin(y * 0.3 + tm * 40) * 6;
+        ctx.fillStyle = y % 8 ? `rgba(255,140,40,${0.55 * (1 - k)})` : `rgba(255,230,120,${0.6 * (1 - k)})`;
+        ctx.fillRect(x0 + flick, y, HX, 4);
+      }
+    }
   }
 };
 
@@ -51,6 +86,13 @@ const drawFx = f => {
   } else if (f.k === 'poof') {
     ctx.fillStyle = `rgba(255,255,255,${1 - k})`;
     for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.fillRect((f.x + Math.cos(a) * k * 14) | 0, (f.y - 6 + Math.sin(a) * k * 10) | 0, 2, 2); }
+  } else if (f.k === 'bolt') {
+    ctx.strokeStyle = `rgba(160,220,255,${1 - k})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(f.x, f.y - 6);
+    const mx = (f.x + f.x2) / 2 + (Math.random() - 0.5) * 10, my = (f.y + f.y2) / 2 - 6 + (Math.random() - 0.5) * 10;
+    ctx.lineTo(mx, my); ctx.lineTo(f.x2, f.y2 - 6); ctx.stroke();
+  } else if (f.k === 'stab') {
+    ctx.fillStyle = `rgba(255,240,240,${1 - k})`; ctx.fillRect(f.x - 1, f.y - 20 * k - 6, 2, 10);
+    ctx.fillStyle = `rgba(224,72,88,${1 - k})`; ctx.fillRect(f.x - 4, f.y - 20 * k - 8, 8, 2);
   } else if (f.k === 'sweep') {
     const x = (f.t / 0.4) * W * 1.4 - 40;
     ctx.fillStyle = 'rgba(194,58,78,.35)'; ctx.fillRect(x - 30, 220, 30, H - 220);
@@ -81,7 +123,15 @@ const drawHud = () => {
   ctx.fillStyle = '#0a0612'; ctx.fillRect(8, 22, 254, 7);
   ctx.fillStyle = g > 0.85 && Math.floor(tm * 6) % 2 ? '#e04858' : '#7a5cff'; ctx.fillRect(9, 23, (252 * g) | 0, 5);
   ctx.fillStyle = '#b8a8ff'; ctx.fillRect(9, 23, (252 * g) | 0, 1);
-  label(`잠 ${Math.max(0, Math.ceil(R.dur - R.t))}초`, 135, 40, '#c9b8ff', 8, 'center', 400);
+  label(`잠 ${Math.max(0, Math.ceil((R.dur - R.t) / R.speed))}초${R.talkT > 0 ? ' · 잠꼬대 금화 2배' : ''}`, 135, 40, R.talkT > 0 ? '#fff3a0' : '#c9b8ff', 8, 'center', 400);
+  // 보스 체력바
+  const L = R.boss && R.boss.leader;
+  if (L && !L.dead) {
+    ctx.fillStyle = '#0a0612'; ctx.fillRect(40, 46, 190, 6);
+    ctx.fillStyle = '#e04858'; ctx.fillRect(41, 47, (188 * Math.max(0, L.hp) / L.mhp) | 0, 4);
+    ctx.fillStyle = '#ff9aa8'; ctx.fillRect(41, 47, (188 * Math.max(0, L.hp) / L.mhp) | 0, 1);
+    label(`용사 ${fmt(Math.max(0, L.hp))}/${fmt(L.mhp)}`, 135, 62, '#ff9aa8', 8, 'center', 400);
+  }
   // 보물산 금액과 용의 탐욕
   label(fmt(R.disp) + 'G', 135, 196, R.disp >= R.target ? '#fff3a0' : '#ffd23f', 20);
   const pg = Math.min(1, R.disp / R.target);
@@ -89,7 +139,7 @@ const drawHud = () => {
   ctx.fillStyle = pg >= 1 ? '#7dff8a' : '#ffd23f'; ctx.fillRect(56, 204, (158 * pg) | 0, 4);
   label(pg >= 1 ? '목표 달성 · 더 모으면 다 내 돈' : `용의 탐욕 ${fmt(R.target)}G`, 135, 221, pg >= 1 ? '#7dff8a' : '#d8c8a8', 8, 'center', 400);
   if (R.combo > 1) {
-    label(`${R.combo} 콤보 ×${(1 + R.combo * st.combo).toFixed(2)}`, 262, 246,
+    label(`${R.combo} 콤보 ×${comboMul().toFixed(2)}`, 262, 246,
       R.combo >= 25 ? '#ff6b5a' : R.combo >= 10 ? '#fff3a0' : '#ffd23f', Math.min(14, 8 + R.combo / 5), 'right');
   }
 };
@@ -125,6 +175,7 @@ export const draw = () => {
     R.th.slice().sort((a, b) => a.y - b.y).forEach(drawThief);
     R.coins.forEach(c => ctx.drawImage(Math.floor((tm + c.vx) * 10) % 2 ? spr.coin : spr.coin2, (c.x - 2) | 0, (c.y - 2) | 0));
     R.fx.forEach(drawFx);
+    drawEvents();
     if (mode === 'play') drawClaws();
     R.tx.forEach(o => { ctx.globalAlpha = Math.min(1, (o.life - o.t) * 3); label(o.s, o.x, o.y, o.c, o.z); });
     ctx.globalAlpha = 1;

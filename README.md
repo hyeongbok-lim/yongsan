@@ -11,6 +11,7 @@
 npm install
 npm run dev      # 개발 서버
 npm run build    # dist/ 에 배포용 빌드
+npm run sim -- 30 40   # 밸런스 시뮬레이션(봇 30번 도전, 최대 40라운드)
 ```
 
 `main` 브랜치에 푸시하면 GitHub Actions가 빌드해서 Pages로 자동 배포한다.
@@ -27,6 +28,7 @@ src/
   game/              라운드 진행, 능력치 계산, 그리기
   scenes/            타이틀·정산·유물·스킬트리 화면, 장면 이동
   ui/                메뉴 레이어
+tools/balance-sim.mjs  실제 라운드 코드로 봇을 돌려 통과율·벽 위치를 측정
   assets/fonts/      Galmuri 픽셀 폰트 (OFL)
 ```
 

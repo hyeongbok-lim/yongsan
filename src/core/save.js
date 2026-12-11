@@ -2,7 +2,7 @@
 const KEY = 'yongsan-save';
 const VERSION = 1;
 
-const fresh = () => ({ v: VERSION, wallet: 0, sk: {}, best: 0, round: 1, relics: [], createdAt: Date.now() });
+const fresh = () => ({ v: VERSION, wallet: 0, sk: {}, best: 0, round: 1, relics: [], seenFirst: false, createdAt: Date.now() });
 
 const load = () => {
   try {
