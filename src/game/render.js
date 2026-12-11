@@ -57,8 +57,11 @@ const label = (s, x, y, c, z = 9, al = 'center', w = 700) => {
 };
 
 const drawThief = t => {
-  const f = Math.floor(t.an) % FRAMES, im = spr[t.T.spr + f + (t.fl > 0 ? 'W' : '')];
-  const w = im.width, hh = im.height, x = X(t.x), y = X(t.y);
+  const f = Math.floor(t.an) % FRAMES, im = spr[t.T.spr + f + (t.fl > 0 ? 'W' : '')] || spr['gob' + f];
+  const sc = t.T.sc || 1, w = im.width * sc, hh = im.height * sc, x = X(t.x), y = X(t.y);
+  // 박쥐는 공중(그림자는 바닥), 거미는 실에 매달려 내려온다
+  const alt = t.T.fly ? Math.round(X(13 + Math.sin(t.ph * 3) * 5)) : 0;
+  if (t.dropping) { ctx.fillStyle = 'rgba(230,220,255,.55)'; ctx.fillRect(x, X(VIEW.FLOOR_TOP - 70), 1, y - hh - X(VIEW.FLOOR_TOP - 70) + 4); }
   const reveal = game.st.reveal;
   if (t.T.burrow && t.hidden) {
     ctx.drawImage(spr.mound, x - 11, y - 9);
@@ -67,16 +70,18 @@ const drawThief = t => {
     ctx.globalAlpha = 0.45;
   }
   if (t.T.shadow) ctx.globalAlpha = t.hidden ? (reveal ? 0.5 : 0.1 + 0.06 * Math.sin(game.tm * 9)) : 0.85;
-  const sw = Math.round(w * 0.42);
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x - sw, y - 2, sw * 2, 3); ctx.fillRect(x - sw + 2, y - 3, sw * 2 - 4, 1);
-  ctx.save(); ctx.translate(x, y - hh + 1);
+  const sw = Math.round(w * (alt ? 0.3 : 0.42));
+  if (!t.dropping) { ctx.fillStyle = alt ? 'rgba(0,0,0,.5)' : 'rgba(0,0,0,.4)'; ctx.fillRect(x - sw, y - 2, sw * 2, 3); ctx.fillRect(x - sw + 2, y - 3, sw * 2 - 4, 1); }
+  ctx.save(); ctx.translate(x, y - alt - hh + 1); if (sc !== 1) ctx.scale(sc, sc);
   // 그림은 오른쪽을 본다 → 왼쪽으로 갈 때만 뒤집는다(들어올 땐 side 반대 방향, 도망칠 땐 side 방향)
   const movingRight = t.T.boss ? t.gx >= t.x : t.out ? t.side > 0 : t.side < 0;
   if (!movingRight) ctx.scale(-1, 1);
   if (t.T.steal > 1 && !mobArt.ready) ctx.drawImage(spr.bigsack, -20, 2);
   if (t.stun > 0) ctx.globalAlpha *= 0.7;
-  ctx.drawImage(im, (-w / 2) | 0, 0);
+  ctx.drawImage(im, (-im.width / 2) | 0, 0);
   ctx.restore();
+  // 주술사가 씌운 보호막
+  if (t.sh && !t.T.shield) { ctx.strokeStyle = `rgba(143,255,192,${0.55 + 0.25 * Math.sin(game.tm * 8)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y - alt - hh / 2, w * 0.62, hh * 0.62, 0, 0, 7); ctx.stroke(); }
   ctx.globalAlpha = 1;
   if (t.stun > 0) { ctx.fillStyle = '#a8d8ff'; ctx.fillRect(x - 6, y - hh - 4, 2, 2); ctx.fillRect(x + 4, y - hh - 6, 2, 2); }
   if (t.sh && !mobArt.ready) ctx.drawImage(spr.shield, x + (t.side < 0 ? 4 : -16), y - 20);
@@ -128,8 +133,18 @@ const drawFx = f => {
   } else if (f.k === 'poof') {
     ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 1 - k)})`;
     for (let i = 0; i < 8; i++) { const a = i * 0.785; ctx.fillRect(f.x + Math.cos(a) * k * 14, f.y - 6 + Math.sin(a) * k * 10, 1.2, 1.2); }
+  } else if (f.k === 'boom') {
+    const q = f.t / 0.45;
+    ctx.fillStyle = `rgba(255,240,200,${Math.max(0, 0.9 - q * 2)})`; ctx.beginPath(); ctx.ellipse(f.x, f.y - 4, 30 * (0.4 + q), 22 * (0.4 + q), 0, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(255,120,40,${Math.max(0, 0.8 - q)})`; for (let i = 0; i < 9; i++) { const a = i * 0.7 + f.x, r = 10 + q * 30; ctx.fillRect(f.x + Math.cos(a) * r - 2, f.y - 4 + Math.sin(a) * r * 0.7 - 2, 4, 4); }
+    ctx.strokeStyle = `rgba(255,200,120,${Math.max(0, 1 - q)})`; ctx.lineWidth = 2 * (1 - q) + 0.4; ctx.beginPath(); ctx.ellipse(f.x, f.y, 38 * (0.3 + q * 0.8), 29 * (0.3 + q * 0.8), 0, 0, 7); ctx.stroke();
+  } else if (f.k === 'smoke') {
+    const q = f.t / 0.35; ctx.fillStyle = `rgba(200,190,230,${Math.max(0, 0.7 - q * 0.7)})`;
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.fillRect(f.x + Math.cos(a) * (3 + q * 9) - 2, f.y - 8 + Math.sin(a) * (3 + q * 7) - 2, 4, 4); }
+  } else if (f.k === 'heal') {
+    const q = f.t / 0.5; ctx.strokeStyle = `rgba(143,255,192,${Math.max(0, 1 - q)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(f.x, f.y, 10 + q * 60, (10 + q * 60) / 1.3, 0, 0, 7); ctx.stroke();
   } else if (f.k === 'bolt') {
-    ctx.strokeStyle = `rgba(160,220,255,${Math.max(0, 1 - k)})`; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(f.x, f.y - 6);
+    ctx.strokeStyle = f.c === 'heal' ? `rgba(143,255,192,${Math.max(0, 1 - k)})` : `rgba(160,220,255,${Math.max(0, 1 - k)})`; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(f.x, f.y - 6);
     ctx.lineTo((f.x + f.x2) / 2 + (Math.random() - 0.5) * 10, (f.y + f.y2) / 2 - 6 + (Math.random() - 0.5) * 10); ctx.lineTo(f.x2, f.y2 - 6); ctx.stroke();
   } else if (f.k === 'stab') {
     ctx.fillStyle = `rgba(255,240,240,${Math.max(0, 1 - k)})`; ctx.fillRect(f.x - 0.6, f.y - 20 * k - 6, 1.2, 10);

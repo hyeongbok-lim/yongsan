@@ -153,6 +153,8 @@ const RAW = {
   pass: (E, t) => [659, 784, 988, 1319].forEach((f, i) => osc(E, t + i * 0.08, f, { wave: 'p25', r: i === 3 ? 0.5 : 0.12, vol: 0.06, send: 0 })),
   fail: (E, t) => [392, 330, 262].forEach((f, i) => osc(E, t + i * 0.14, f, { wave: 'triangle', r: i === 2 ? 0.5 : 0.14, vol: 0.08 })),
   relic: (E, t) => { osc(E, t, 880, { wave: 'triangle', to: 1320, r: 0.3, vol: 0.06 }); osc(E, t + 0.1, 1320, { wave: 'triangle', r: 0.35, vol: 0.04, verb: 0.3 }); },
+  boom: (E, t) => { osc(E, t, 120, { wave: 'sine', to: 30, slideT: 0.3, r: 0.45, vol: 0.55 }); nz(E, t, 0.5, { type: 'lowpass', f: 2400, fTo: 120, q: 0.5, vol: 0.4, verb: 0.5 }); nz(E, t, 0.08, { type: 'highpass', f: 2000, vol: 0.15 }); },
+  whoosh: (E, t) => nz(E, t, 0.16, { type: 'bandpass', f: 900, fTo: 3200, q: 1.5, vol: 0.12 }),
   crash: (E, t) => { nz(E, t, 1.3, { type: 'highpass', f: 5200, q: 0.4, vol: 0.09, verb: 0.3 }); nz(E, t, 0.4, { type: 'bandpass', f: 3000, q: 0.5, vol: 0.06 }); },
   heart: (E, t, k = 0) => { osc(E, t, 70, { wave: 'sine', to: 40, r: 0.18, vol: 0.45 + k * 0.1 }); osc(E, t + 0.16, 62, { wave: 'sine', to: 38, r: 0.2, vol: 0.32 + k * 0.1 }); osc(E, t, 180, { wave: 'triangle', to: 90, r: 0.06, vol: 0.08 }); },
   pop: (E, t) => osc(E, t, 520, { wave: 'p25', to: 1040, slideT: 0.05, r: 0.07, vol: 0.04 }),
@@ -320,7 +322,7 @@ export const unlock = () => {
 };
 
 // 앱을 내리면 소리도 멈춘다
-document.addEventListener('visibilitychange', () => {
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
   if (!AC) return;
   if (document.hidden) AC.suspend().catch(() => {}); else if (!held) AC.resume().catch(() => {});
 });

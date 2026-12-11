@@ -129,7 +129,7 @@ const loop = now => {
 };
 
 // 개발 서버에서만 디버그용으로 노출
-if (import.meta.env.DEV) window.__yongsan = { game, save };
+if (import.meta.env.DEV) import('./game/round.js').then(m => { window.__yongsan = { game, save, spawn: m.debugSpawn }; });
 
 const boot = () => { accrueDream(); resize(); go('title'); requestAnimationFrame(loop); setTimeout(startOnline, 300); };
 // 앱으로 돌아올 때도 꿈 보물 계산(메뉴 화면에 있을 때만 반영)
