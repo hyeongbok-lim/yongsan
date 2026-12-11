@@ -7,6 +7,8 @@ import { SFX } from '../core/audio.js';
 import { show, on, ov, $$ } from '../ui/overlay.js';
 import { game } from '../game/state.js';
 import { go } from './router.js';
+import { emit } from '../core/events.js';
+import { DRAGONS, currentDragon } from '../data/lineage.js';
 
 const cost = s => skillCost(s, lv(s.id));
 const isOpen = s => s.id === 'heart' || s.from.some(f => lv(f) > 0);
@@ -16,6 +18,7 @@ const partFill = p => { const a = SKILLS.filter(s => s.p === p); return levels(a
 
 let sel = 'heart';
 let confirmWipe = false;
+let confirmAwake = false;
 let justBought = null;
 
 // 남은 공간에 맞춰 트리 크기를 정한다(스크롤 없이 한 화면)
@@ -54,7 +57,9 @@ export const tree = () => {
 
   const part = PARTS[s.p];
   const relicText = save.relics.length ? `유물 ${save.relics.length}개: ${save.relics.map(r => relicById(r)?.n).filter(Boolean).join(', ')}` : '';
-  show(`<div class="bar"><b>용의 비늘 ${owned}/${SKILLS.length} · ${Math.floor(total * 100)}%</b><b class="gold">${gold(save.wallet)}</b></div>
+  const D = currentDragon(save), canAwake = total >= 1 && (save.lineage || 0) < DRAGONS.length - 1;
+  const next = DRAGONS[(save.lineage || 0) + 1];
+  show(`<div class="bar"><b>${D.n} · 비늘 ${owned}/${SKILLS.length} · ${Math.floor(total * 100)}%</b><b class="gold">${gold(save.wallet)}</b></div>
     <div class="treebox"><div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${parts}${lines}</svg>${nodes}</div></div>
     <div class="det">
       <div class="row"><b class="gold">${s.full}</b><span>Lv ${L}/${s.max}</span></div>
@@ -63,6 +68,7 @@ export const tree = () => {
       <div class="row"><span>${!ok ? '이어진 비늘을 먼저 여세요' : maxed ? '완성' : '비용 ' + gold(c)}</span><button class="btn" id="buy" ${canBuy ? '' : 'disabled'}>강화</button></div>
     </div>
     ${relicText ? `<p class="sub tiny">${relicText}</p>` : ''}
+    ${canAwake ? `<button class="btn ad" id="awake">${confirmAwake ? `정말 깨울까요? 금화·비늘이 초기화돼요` : `${D.n} 완성! ${next.n} 깨우기 (${D.bonus} 영구)`}</button>` : ''}
     <div class="actions"><button class="btn" id="go">${save.round}라운드 시작</button><button class="btn ghost" id="wp">${confirmWipe ? '한 번 더 누르면 삭제' : '초기화'}</button></div>`, { fit: true });
   fitTree();
   justBought = null;
@@ -70,12 +76,19 @@ export const tree = () => {
   $$('.nd').forEach(b => { b.onclick = () => { sel = b.dataset.k; confirmWipe = false; tree(); }; });
   on('#buy', () => {
     if (!canBuy) return;
-    save.wallet -= c; save.sk[s.id] = L + 1; persist(); SFX.buy();
+    save.wallet -= c; save.sk[s.id] = L + 1; persist(); SFX.buy(); emit('buy');
     justBought = s.id;
     if (partFill(s.p) >= 1) SFX.pass();
     tree();
   });
-  on('#go', () => { confirmWipe = false; go('play'); });
+  on('#go', () => { confirmWipe = false; confirmAwake = false; go('play'); });
+  on('#awake', () => {
+    if (!confirmAwake) { confirmAwake = true; tree(); return; }
+    confirmAwake = false;
+    save.lineage = (save.lineage || 0) + 1;
+    save.sk = {}; save.wallet = 0; save.round = 1; save.relics = []; save.heart2Used = false;
+    persist(); SFX.jackpot(); sel = 'heart'; go('title');
+  });
   on('#wp', () => {
     if (confirmWipe) { resetSave(); confirmWipe = false; sel = 'heart'; go('title'); }
     else { confirmWipe = true; tree(); }

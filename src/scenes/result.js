@@ -7,6 +7,9 @@ import { SFX } from '../core/audio.js';
 import { show, on, $ } from '../ui/overlay.js';
 import { go } from './router.js';
 import { stats } from '../game/stats.js';
+import { TREASURES, TGRADE } from '../data/treasures.js';
+import { save as sv, persist } from '../core/save.js';
+import { showRewarded, adsOn, maybeInterstitial } from '../core/ads.js';
 
 // 다음 목표: 지금 살 수 있는 비늘 중 가장 싼 것
 const nextGoal = () => {
@@ -23,6 +26,12 @@ const nextGoal = () => {
 };
 
 export const result = r => {
+  // 광고 보상: 통과면 정산 2배, 분노면 '분노한 용 달래기'(이번 도전에 1회, 1라운드로 돌아가지 않고 이 라운드 재도전)
+  const ad = adsOn() && !r.adUsed;
+  let canCalm = false;
+  if (!r.pass && !r.saved) { canCalm = !sv.calmUsed; if (!canCalm) { sv.calmUsed = false; persist({ silent: true }); } }
+  const adBtn = !ad ? '' : r.pass ? `<button class="btn ad" id="ad2">광고 보고 정산 2배 (+${gold(r.gain)})</button>`
+    : canCalm ? `<button class="btn ad" id="calm">분노한 용 달래기 · ${r.round}라운드 다시</button>` : '';
   const keepPct = Math.round(stats().failKeep * 100);
   const shortPct = Math.max(1, Math.ceil((1 - r.hoard / r.target) * 100));
   const sub = r.pass ? '용이 만족하고 다시 잠든다' : r.saved ? '두 번째 심장이 뛰었다. 이 라운드를 다시 도전한다' : '1라운드로 돌아간다. 비늘은 그대로 남는다';
@@ -45,9 +54,17 @@ export const result = r => {
       <div><span>받은 금화${r.pass ? '' : ` (${keepPct}%)`}</span><b class="gold">+${gold(r.gain)}</b></div>
     </div>
     ${!r.pass ? `<p class="sub">목표까지 <b class="red">${shortPct}%</b> 부족했어요</p>` : ''}
+    ${r.found?.length ? `<p class="sub">발견한 보물: ${[...new Set(r.found)].map(id => { const t = TREASURES.find(x => x.id === id); return `<b style="color:${TGRADE[t.g].c}">${t.n}</b>`; }).join(', ')}</p>` : ''}
     ${nextGoal()}
+    ${adBtn}
     <button class="btn" id="nx">용의 비늘 강화</button>`);
-  on('#nx', () => { stop = true; go(r.pass && r.round % B.round.relicEvery === 0 ? 'relics' : 'tree'); });
+  on('#nx', () => { stop = true; maybeInterstitial(); go(r.pass && r.round % B.round.relicEvery === 0 ? 'relics' : 'tree'); });
+  on('#ad2', async () => { if (await showRewarded('정산 2배')) { sv.wallet += r.gain; persist(); SFX.jackpot(); result({ ...r, gain: r.gain * 2, adUsed: true }); } });
+  on('#calm', async () => {
+    if (!(await showRewarded('분노한 용 달래기'))) return;
+    sv.round = r.round; sv.relics = r.prevRelics || []; sv.calmUsed = true; persist(); SFX.pass();
+    stop = true; go('play');
+  });
   countUp(r);
 };
 

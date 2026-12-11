@@ -7,7 +7,8 @@ import { fmt } from '../core/format.js';
 import { hash } from '../core/pixel.js';
 import { save } from '../core/save.js';
 import { CAVE } from '../art/cave.js';
-import { DRAGON_IMG } from '../art/dragon.js';
+import { dragonImg } from '../art/dragon.js';
+import { currentDragon } from '../data/lineage.js';
 import { spr, FRAMES } from '../art/sprites.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
 import { game } from './state.js';
@@ -183,7 +184,9 @@ export const draw = () => {
 
   // 용: 잠든 동안 숨쉬기, 깨어나면 눈을 뜬다(눈빛 번짐)
   const waking = mode === 'wake', breath = waking ? 0 : Math.round(Math.sin(tm * 1.6) * 2);
-  ctx.drawImage(waking ? DRAGON_IMG.awake : DRAGON_IMG.sleep, 0, 50 + breath);
+  const D = currentDragon(save);
+  ctx.fillStyle = D.tint; ctx.fillRect(0, 0, RENDER.W, RENDER.H);
+  ctx.drawImage(dragonImg(D, waking), 0, 50 + breath);
   if (waking) {
     for (const ex of [202, 278]) { const gr = ctx.createRadialGradient(ex, 178, 2, ex, 178, 34); gr.addColorStop(0, 'rgba(255,190,60,.45)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(ex - 34, 144, 68, 68); }
   } else {

@@ -22,6 +22,10 @@ import { accrueDream } from './game/dream.js';
 import { settings, setNet } from './scenes/settings.js';
 import { ranking, setRankNet } from './scenes/ranking.js';
 import { show } from './ui/overlay.js';
+import { codex } from './scenes/codex.js';
+import { setNotice } from './scenes/title.js';
+import { setAdConfig, banner } from './core/ads.js';
+import './game/meta.js';
 
 // 장면
 register('title', title);
@@ -29,12 +33,13 @@ register('result', result);
 register('relics', relics);
 register('tree', tree);
 register('play', () => {
-  unlock(); hide(); newRound();
+  unlock(); hide(); banner(false); newRound();
   text(135, 250, `라운드 ${save.round}`, '#ffd23f', 16, 1.2);
   text(135, 268, `목표 ${fmt(game.R.target)}G`, '#d8c8a8', 10, 1.2);
 });
 register('settings', settings);
 register('ranking', ranking);
+register('codex', codex);
 register('blocked', () => show('<h2 class="gold">잠시 쉬어 가요</h2><p class="sub" style="max-width:240px">지금은 웹에서 플레이할 수 없어요. 앱에서 이어서 즐겨 주세요.</p>'));
 
 // 온라인 기능은 게임이 뜬 뒤에 불러온다(오프라인이어도 게임은 돌아간다)
@@ -44,6 +49,7 @@ const startOnline = async () => {
     net = await import('./net/online.js');
     setNet(net); setRankNet(net);
     net.onOnline(o => {
+      setAdConfig(o.config); setNotice(o.config.notice);
       if (o.config.webPlayBlocked && !globalThis.Capacitor?.isNativePlatform?.()) { game.mode = 'idle'; game.R = null; go('blocked'); return; }
       if (o.reloaded && game.mode === 'idle' && !game.R) { o.reloaded = false; go('title'); } // 클라우드 기록을 받아왔으면 화면 갱신
     });

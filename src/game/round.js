@@ -5,6 +5,8 @@ import { save, persist } from '../core/save.js';
 import { SFX } from '../core/audio.js';
 import { HAPTIC } from '../core/haptics.js';
 import { weekId } from '../core/week.js';
+import { emit } from '../core/events.js';
+import { dropChance, rollTreasure, TGRADE } from '../data/treasures.js';
 import { fmt } from '../core/format.js';
 import { hoardHeight } from '../art/hoard.js';
 import { stats, targetFor, isBossRound } from './stats.js';
@@ -48,9 +50,10 @@ export const newRound = () => {
     events: planEvents(r, st.dur),
     speed: 1, goldMul: 1, talkT: 0, toss: null,
     first: save.best === 0 && r === 1 && !save.seenFirst,
-    wingT: 0, echoT: -1, breath: 0, roarT: 0,
+    wingT: 0, echoT: -1, breath: 0, roarT: 0, found: [],
   };
   game.R.hoard = game.R.disp = Math.round(game.R.target * st.startGold);
+  if (save.summonGolden) { save.summonGolden = false; game.R.summon = 1.2; }
   game.mode = 'play';
 };
 
@@ -153,6 +156,16 @@ const kill = (t, crit) => {
   }
   R.fx.push({ k: 'poof', x: t.x, y: t.y, t: 0 });
   t.dead = true;
+  emit('kill', t);
+  // 보물 발견
+  if (Math.random() < dropChance(t)) {
+    const tr = rollTreasure(), own = save.treasures || (save.treasures = {});
+    const isNew = !own[tr.id];
+    own[tr.id] = (own[tr.id] || 0) + 1;
+    R.found.push(tr.id);
+    text(t.x, t.y - 34, `${isNew ? '새 보물! ' : ''}${tr.n}`, TGRADE[tr.g].c, isNew ? 11 : 9, 1.6);
+    if (isNew) { game.slow = 0.5; SFX.golden(); }
+  }
 };
 
 // 지금 맞출 수 있는가(숨은 땅굴·그림자는 무적, 혜안이면 보임)
@@ -196,7 +209,7 @@ const strike = (x, y) => {
   }
   R.fx.push({ k: 'ring', x, y, t: 0, r: st.rad });
   for (let i = 0; i < 6; i++) R.fx.push({ k: 'dust', x, y, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 30, t: 0 });
-  if (cr) { game.stop = 0.05; game.shake = Math.max(game.shake, 4); text(x, y - 26, '치명타!', '#ff6b5a', 10, 0.6); SFX.crit(); HAPTIC.crit(); R.fx.push({ k: 'flash', t: 0 }); }
+  if (cr) { game.stop = 0.05; game.shake = Math.max(game.shake, 4); text(x, y - 26, '치명타!', '#ff6b5a', 10, 0.6); SFX.crit(); HAPTIC.crit(); R.fx.push({ k: 'flash', t: 0 }); emit('crit'); }
   else if (any) SFX.hit();
   else SFX.miss();
 };
@@ -259,7 +272,8 @@ const finish = () => {
   const R = game.R;
   game.mode = 'idle';
   const st = game.st, round = save.round, pass = R.hoard >= R.target;
-  let gain, bonus = 0, saved = false, newWeekBest = false;
+  let gain, bonus = 0, saved = false, newWeekBest = false, prevRelics = null;
+  save.playMs = (save.playMs || 0) + R.dur * 1000;
   if (pass) {
     const excess = R.hoard - R.target;
     bonus = Math.round(R.hoard * st.settle + excess * st.hoarder + Math.min(save.wallet * st.interest, R.hoard));
@@ -270,13 +284,14 @@ const finish = () => {
   } else {
     gain = Math.floor(R.hoard * st.failKeep);
     if (st.heart2 && !save.heart2Used) { save.heart2Used = true; saved = true; }  // 두 번째 심장: 같은 라운드 재도전
-    else { save.round = 1; save.relics = []; save.heart2Used = false; }
+    else { prevRelics = save.relics; save.round = 1; save.relics = []; save.heart2Used = false; }
   }
   save.wallet += gain;
   persist();
   pass ? SFX.pass() : SFX.fail();
   if (pass) HAPTIC.pass();
-  onFinish({ pass, saved, bonus, newWeekBest, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
+  emit('combo', R.maxCombo); if (pass) emit('pass', round);
+  onFinish({ pass, saved, bonus, newWeekBest, prevRelics, found: R.found, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
 };
 
 // ---- 도둑 이동 ----
@@ -422,6 +437,7 @@ export const update = dt => {
       R.spawn = Math.max(B.spawn.min, B.spawn.base * B.spawn.perRound ** (r - 1)) * rand(...B.spawn.jitter) / (R.boss ? B.boss.spawnRateMul : 1);
     }
     if (R.boss && !R.boss.spawned && R.t >= B.boss.spawnAt) spawnBoss();
+    if (R.summon && R.t >= R.summon) { R.summon = 0; const g = makeThief('gold'); text(g.side < 0 ? 40 : 230, g.y - 14, '소환된 황금 도둑!', '#ffd23f', 11); SFX.golden(); }
     const iv = clawInterval();
     R.ct = R.ct.map((c, i) => { c += dt; if (c >= iv) { const q = clawPos(i); strike(q.x, q.y); c -= iv; } return c; });
     if (st.tail) {

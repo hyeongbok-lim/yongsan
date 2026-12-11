@@ -3,6 +3,9 @@
 잠든 용의 보물산을 노리는 고블린 도둑을 **용의 발톱**으로 잡아 금화 산을 끝없이 높이는 다크 판타지 도트 로그라이트.
 
 - 웹: https://hyeongbok-lim.github.io/yongsan/
+- 관리자: https://hyeongbok-lim.github.io/yongsan/admin.html
+- 개인정보처리방침: https://hyeongbok-lim.github.io/yongsan/privacy.html · 이용약관: /terms.html
+- Firebase 프로젝트: yongsan (ID yongsan-c26e2, Firestore 서울 리전). 보안 규칙 원본은 firestore.rules
 - 플랫폼: 웹(GitHub Pages) → iOS → Android (Capacitor)
 
 ## 실행

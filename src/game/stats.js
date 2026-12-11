@@ -2,7 +2,8 @@
 // 비늘 효과(fx) 규칙: MUL에 있는 항목은 ×(1-값)^단계, true는 켜기, 나머지는 +값×단계.
 import { BALANCE as B } from '../config/balance.js';
 import { SKILLS } from '../data/skills.js';
-import { lv, hasRelic } from '../core/save.js';
+import { save, lv, hasRelic } from '../core/save.js';
+import { TREASURES, TGRADE, setDone } from '../data/treasures.js';
 
 const MUL = new Set(['greed', 'iv', 'slow', 'steal', 'wingEvery', 'tailEvery']);
 
@@ -34,6 +35,21 @@ export const stats = () => {
     if (n.up) { apply(n.fx, 1); if (l > 1) apply(n.up, l - 1); }  // 역린 등: Lv1 해금, Lv2~ 강화
     else apply(n.fx, l);
   });
+  // 보물 도감: 보물 1종당 금화 보너스 + 세트 보너스
+  const own = save.treasures || {};
+  const tLoot = TREASURES.reduce((a, t) => a + (own[t.id] ? TGRADE[t.g].bonus / 100 : 0), 0);
+  if (setDone(own, 'king')) s.settle += 0.1;
+  if (setDone(own, 'cursed')) s.crit += 0.05;
+  if (setDone(own, 'holy')) s.dur += 2;
+  if (setDone(own, 'dragon')) s.goldChance += 0.01;
+  // 용 계보: 깨운 용마다 영구 보너스(누적)
+  const L = save.lineage || 0;
+  if (L >= 1) s.loot += 0.25;
+  if (L >= 2) s.slow *= 0.9;
+  if (L >= 3) s.crit += 0.05;
+  if (L >= 4) s.iv *= 0.9;
+  if (L >= 5) s.settle += 1;
+  s.loot += tLoot;
   const R = hasRelic, c = B.claw;
   return {
     dmg: s.dmg + (R('heavy') ? 2 : 0),

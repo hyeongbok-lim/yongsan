@@ -100,4 +100,9 @@ const build = (awake, col = DRAGON_COLORS.fire) => {
   return toCanvas(g);
 };
 
-export const DRAGON_IMG = { sleep: build(false), awake: build(true) };
+// 계보별 용 그림(필요할 때 한 번 그려서 보관)
+const cache = {};
+export const dragonImg = (d, awake) => {
+  const k = d.id + (awake ? 'A' : 'S');
+  return cache[k] || (cache[k] = build(awake, d));
+};

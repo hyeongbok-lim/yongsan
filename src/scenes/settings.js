@@ -29,6 +29,7 @@ export const settings = () => {
       <div class="row"><input id="nm" maxlength="12" value="${esc(save.name)}" aria-label="닉네임"><button class="btn" id="nmok" style="font-size:13px;padding:8px 12px">저장</button></div>
       <div class="row"><span>진동</span><button class="btn ghost" id="hp">${save.haptics === false ? '꺼짐' : '켜짐'}</button></div>
     </div>
+    <p class="sub"><a class="gold" href="./privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a class="gold" href="./terms.html" target="_blank" rel="noopener">이용약관</a></p>
     <button class="btn" id="back">돌아가기</button>
     <button class="btn ghost" id="del">${confirmDelete ? '정말 삭제할까요? 클라우드 기록과 랭킹까지 모두 지워지고 되돌릴 수 없어요. 한 번 더 누르면 삭제' : '계정 삭제'}</button>
     <span class="ver">v${APP_VERSION}</span>`);
