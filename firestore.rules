@@ -1,0 +1,64 @@
+rules_version = '2';
+// 용산겜 Firestore 보안 규칙
+// - 저장소가 공개라 웹 설정값은 누구나 볼 수 있다 → 접근 제어는 전부 여기서 한다.
+// - 관리자: admins/{uid} 문서가 있는 사용자만 (콘솔에서만 추가 가능).
+// - 사용자는 자기 문서만 읽고 쓴다. adminRev·banned 같은 관리자 필드는 바꿀 수 없다.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isBanned(uid) {
+      return exists(/databases/$(db)/documents/users/$(uid))
+        && get(/databases/$(db)/documents/users/$(uid)).data.get('banned', false) == true;
+    }
+
+    // 앱 설정(광고 켜기·끄기, 웹 플레이 차단 등): 누구나 읽기, 관리자만 쓰기
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 관리자 목록: 본인 여부 확인용 읽기만. 추가·삭제는 콘솔에서만.
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // 사용자 저장 데이터
+    match /users/{uid} {
+      function validUser(d) {
+        return d.keys().hasOnly(['save', 'name', 'updatedAt', 'createdAt', 'adminRev', 'banned', 'best', 'provider', 'platform'])
+          && d.save is map
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
+          && d.best is int && d.best >= 0 && d.best < 1000
+          && d.adminRev is int;
+      }
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(uid) && validUser(request.resource.data)
+        && request.resource.data.adminRev == 0
+        && !('banned' in request.resource.data);
+      allow update: if isAdmin()
+        || (isOwner(uid) && validUser(request.resource.data)
+            && request.resource.data.adminRev == resource.data.adminRev
+            && request.resource.data.get('banned', false) == resource.data.get('banned', false));
+      allow delete: if isOwner(uid) || isAdmin();
+    }
+
+    // 주간 랭킹: weekly/{주차}/scores/{uid}
+    match /weekly/{week}/scores/{uid} {
+      function validScore(d) {
+        return d.keys().hasOnly(['name', 'best', 'at'])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 16
+          && d.best is int && d.best > 0 && d.best < 1000
+          && d.at is timestamp;
+      }
+      allow read: if true;
+      allow create: if isOwner(uid) && validScore(request.resource.data) && !isBanned(uid);
+      allow update: if isOwner(uid) && validScore(request.resource.data) && !isBanned(uid)
+        && request.resource.data.best >= resource.data.best;
+      allow delete: if isAdmin() || isOwner(uid);
+    }
+  }
+}

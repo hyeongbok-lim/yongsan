@@ -216,6 +216,15 @@ export const draw = () => {
     R.tx.forEach(o => { ctx.globalAlpha = Math.max(0, Math.min(1, (o.life - o.t) * 3)); label(o.s, o.x, o.y, o.c, o.z); });
     ctx.globalAlpha = 1;
     drawHud();
+    // 조이스틱
+    const J = game.joy;
+    if (J && J.on && mode === 'play') {
+      ctx.strokeStyle = 'rgba(255,210,63,.35)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(J.cx, J.cy, 34, 0, 7); ctx.stroke();
+      ctx.fillStyle = 'rgba(20,12,34,.25)'; ctx.fill();
+      ctx.fillStyle = 'rgba(255,210,63,.55)'; ctx.beginPath(); ctx.arc(J.x, J.y, 11, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,243,160,.8)'; ctx.beginPath(); ctx.arc(J.x, J.y, 11, 0, 7); ctx.stroke();
+    }
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);

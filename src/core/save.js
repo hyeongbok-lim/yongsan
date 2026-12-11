@@ -2,12 +2,13 @@
 const KEY = 'yongsan-save';
 const VERSION = 1;
 
-const fresh = () => ({ v: VERSION, wallet: 0, sk: {}, best: 0, round: 1, relics: [], seenFirst: false, heart2Used: false, lastSeen: Date.now(), dreamPending: 0, createdAt: Date.now() });
+const newName = () => '용사냥꾼' + String(Math.floor(1000 + Math.random() * 9000));
+const fresh = () => ({ v: VERSION, name: newName(), weekBest: {}, adminRev: 0, wallet: 0, sk: {}, best: 0, round: 1, relics: [], seenFirst: false, heart2Used: false, lastSeen: Date.now(), dreamPending: 0, createdAt: Date.now() });
 
 const load = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
-    if (raw && typeof raw === 'object') return { ...fresh(), ...raw, v: VERSION };
+    if (raw && typeof raw === 'object') { const s = { ...fresh(), ...raw, v: VERSION }; if (!s.name) s.name = newName(); return s; }
   } catch (e) { /* 손상된 저장은 무시 */ }
   return fresh();
 };
@@ -15,9 +16,14 @@ const load = () => {
 // 다른 모듈이 같은 객체를 참조하므로 교체하지 않고 내용만 바꾼다.
 export const save = load();
 
-export const persist = () => {
+// 저장할 때 알림 받기(클라우드 동기화용)
+const persistHooks = new Set();
+export const onPersist = fn => persistHooks.add(fn);
+
+export const persist = (opt = {}) => {
   save.lastSeen = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 저장 공간 없음 등 */ }
+  if (!opt.silent) persistHooks.forEach(f => { try { f(); } catch (e) { /* 무시 */ } });
 };
 
 export const resetSave = () => {

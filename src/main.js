@@ -19,6 +19,9 @@ import { result } from './scenes/result.js';
 import { relics } from './scenes/relics.js';
 import { tree } from './scenes/tree.js';
 import { accrueDream } from './game/dream.js';
+import { settings, setNet } from './scenes/settings.js';
+import { ranking, setRankNet } from './scenes/ranking.js';
+import { show } from './ui/overlay.js';
 
 // 장면
 register('title', title);
@@ -30,16 +33,60 @@ register('play', () => {
   text(135, 250, `라운드 ${save.round}`, '#ffd23f', 16, 1.2);
   text(135, 268, `목표 ${fmt(game.R.target)}G`, '#d8c8a8', 10, 1.2);
 });
-setOnFinish(r => go('result', r));
+register('settings', settings);
+register('ranking', ranking);
+register('blocked', () => show('<h2 class="gold">잠시 쉬어 가요</h2><p class="sub" style="max-width:240px">지금은 웹에서 플레이할 수 없어요. 앱에서 이어서 즐겨 주세요.</p>'));
 
-// 입력: 손가락(마우스) 위치로 발톱 목표를 옮긴다
-const aim = e => {
-  const p = toGame(e.clientX, e.clientY);
-  game.claw.tx = Math.max(8, Math.min(VIEW.W - 8, p.x));
-  game.claw.ty = Math.max(VIEW.CLAW_MIN_Y, Math.min(VIEW.H - 8, p.y));
+// 온라인 기능은 게임이 뜬 뒤에 불러온다(오프라인이어도 게임은 돌아간다)
+let net = null;
+const startOnline = async () => {
+  try {
+    net = await import('./net/online.js');
+    setNet(net); setRankNet(net);
+    net.onOnline(o => {
+      if (o.config.webPlayBlocked && !globalThis.Capacitor?.isNativePlatform?.()) { game.mode = 'idle'; game.R = null; go('blocked'); return; }
+      if (o.reloaded && game.mode === 'idle' && !game.R) { o.reloaded = false; go('title'); } // 클라우드 기록을 받아왔으면 화면 갱신
+    });
+    await net.initOnline();
+  } catch (e) { console.warn('온라인 기능 없이 진행', e); }
 };
-cv.addEventListener('pointermove', aim);
-cv.addEventListener('pointerdown', e => { aim(e); unlock(); });
+
+setOnFinish(r => { go('result', r); if (r.newWeekBest && net) net.submitScore(); });
+
+// 입력: 플로팅 조이스틱. 누른 곳이 조이스틱 중심이 되고, 끌어낸 방향·거리만큼 발톱이 움직인다.
+const JOY = game.joy = { on: false, id: -1, cx: 0, cy: 0, x: 0, y: 0 };
+const JR = 34;       // 조이스틱 반경(판정 좌표)
+const DEAD = 3;      // 데드존
+const SPEED = 230;   // 최대 이동 속도(판정 좌표/초)
+cv.addEventListener('pointerdown', e => {
+  unlock();
+  if (JOY.on) return;
+  const p = toGame(e.clientX, e.clientY);
+  Object.assign(JOY, { on: true, id: e.pointerId, cx: p.x, cy: p.y, x: p.x, y: p.y });
+  try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ }
+});
+cv.addEventListener('pointermove', e => {
+  if (!JOY.on || e.pointerId !== JOY.id) return;
+  const p = toGame(e.clientX, e.clientY);
+  let dx = p.x - JOY.cx, dy = p.y - JOY.cy;
+  const d = Math.hypot(dx, dy);
+  if (d > JR) { dx = (dx / d) * JR; dy = (dy / d) * JR; }
+  JOY.x = JOY.cx + dx; JOY.y = JOY.cy + dy;
+});
+const joyEnd = e => { if (e.pointerId === JOY.id) { JOY.on = false; JOY.id = -1; } };
+cv.addEventListener('pointerup', joyEnd);
+cv.addEventListener('pointercancel', joyEnd);
+
+// 매 프레임: 조이스틱 기울기만큼 발톱 목표를 옮긴다
+const steer = dt => {
+  if (!JOY.on) return;
+  const dx = JOY.x - JOY.cx, dy = JOY.y - JOY.cy, d = Math.hypot(dx, dy);
+  if (d < DEAD) return;
+  const k = Math.min(1, (d - DEAD) / (JR - DEAD)), sp = SPEED * k * k * 0.6 + SPEED * k * 0.4;
+  const c = game.claw;
+  c.tx = Math.max(8, Math.min(VIEW.W - 8, c.tx + (dx / d) * sp * dt));
+  c.ty = Math.max(VIEW.CLAW_MIN_Y, Math.min(VIEW.H - 8, c.ty + (dy / d) * sp * dt));
+};
 
 // 백그라운드로 가면 오래 멈춘 뒤 돌아와도 한 번에 시간이 튀지 않게
 let last = performance.now();
@@ -49,6 +96,7 @@ const loop = now => {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   game.tm += dt;
+  if (game.mode === 'play') steer(dt);
   update(dt);
   draw();
   requestAnimationFrame(loop);
@@ -57,7 +105,7 @@ const loop = now => {
 // 개발 서버에서만 디버그용으로 노출
 if (import.meta.env.DEV) window.__yongsan = { game, save };
 
-const boot = () => { accrueDream(); resize(); go('title'); requestAnimationFrame(loop); };
+const boot = () => { accrueDream(); resize(); go('title'); requestAnimationFrame(loop); setTimeout(startOnline, 300); };
 // 앱으로 돌아올 때도 꿈 보물 계산(메뉴 화면에 있을 때만 반영)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && game.mode === 'idle' && accrueDream() > 0 && !game.R) go('title'); });
 (document.fonts?.load ? Promise.all([document.fonts.load('12px Galmuri11'), document.fonts.load('700 12px Galmuri11')]).catch(() => {}) : Promise.resolve()).then(boot, boot);

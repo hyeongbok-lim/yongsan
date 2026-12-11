@@ -4,6 +4,7 @@ import { THIEVES } from '../data/thieves.js';
 import { save, persist } from '../core/save.js';
 import { SFX } from '../core/audio.js';
 import { HAPTIC } from '../core/haptics.js';
+import { weekId } from '../core/week.js';
 import { fmt } from '../core/format.js';
 import { hoardHeight } from '../art/hoard.js';
 import { stats, targetFor, isBossRound } from './stats.js';
@@ -258,12 +259,14 @@ const finish = () => {
   const R = game.R;
   game.mode = 'idle';
   const st = game.st, round = save.round, pass = R.hoard >= R.target;
-  let gain, bonus = 0, saved = false;
+  let gain, bonus = 0, saved = false, newWeekBest = false;
   if (pass) {
     const excess = R.hoard - R.target;
     bonus = Math.round(R.hoard * st.settle + excess * st.hoarder + Math.min(save.wallet * st.interest, R.hoard));
     gain = R.hoard + bonus;
     save.best = Math.max(save.best, round); save.round = round + 1;
+    const w = weekId(), prevWeek = save.weekBest?.[w] || 0;
+    if (round > prevWeek) { save.weekBest = { [w]: round }; newWeekBest = true; }
   } else {
     gain = Math.floor(R.hoard * st.failKeep);
     if (st.heart2 && !save.heart2Used) { save.heart2Used = true; saved = true; }  // 두 번째 심장: 같은 라운드 재도전
@@ -273,7 +276,7 @@ const finish = () => {
   persist();
   pass ? SFX.pass() : SFX.fail();
   if (pass) HAPTIC.pass();
-  onFinish({ pass, saved, bonus, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
+  onFinish({ pass, saved, bonus, newWeekBest, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
 };
 
 // ---- 도둑 이동 ----

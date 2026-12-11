@@ -1,6 +1,6 @@
 // 밸런스 테이블: 게임의 모든 수치를 이 파일 한 곳에서 조정한다.
 // 기준점은 프로토타입(내부 해상도 270px) 수치. 바꾼 뒤에는 `npm run sim`으로 확인한다.
-// 기준(봇 시뮬레이션, 30초 라운드): 도전 1·2·3번째에 4·8·9라운드, 트리 완성까지 약 17번 도전(봇 약 4시간, 사람 약 1주),
+// 기준(봇 시뮬레이션, 30초 라운드): 도전 1·2·3번째에 4·8·8라운드, 트리 완성까지 약 23번 도전(봇 약 6시간, 사람 약 1주),
 // 트리를 다 채우면 20~24라운드에서 정체 → 다음 용(계보)으로 넘어갈 때.
 
 export const VIEW = {
@@ -87,7 +87,7 @@ export const BALANCE = {
 
   golden: { chance: 0.01, perLv: 0.005, luckyMul: 2 },
   // 비늘 비용 = base × tierGrowth^깊이(심장에서 몇 칸) × (역린 bigMul) × levelGrowth^단계
-  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.042 },
+  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.035 },
 
   // 특수 기술
   tech: {

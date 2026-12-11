@@ -1,5 +1,5 @@
 // 스킬트리: 용 실루엣 위의 비늘을 사서 채운다. 부위를 다 채울수록 그 부위가 금빛이 된다.
-import { SKILLS, LINKS, PARTS, SILHOUETTE, skillCost, skillById } from '../data/skills.js';
+import { SKILLS, LINKS, PARTS, SILHOUETTE, skillCost, skillById, effectText } from '../data/skills.js';
 import { relicById } from '../data/relics.js';
 import { save, persist, lv, resetSave } from '../core/save.js';
 import { gold } from '../core/format.js';
@@ -18,9 +18,17 @@ let sel = 'heart';
 let confirmWipe = false;
 let justBought = null;
 
+// 남은 공간에 맞춰 트리 크기를 정한다(스크롤 없이 한 화면)
+const fitTree = () => {
+  const box = ov.querySelector('.treebox'), t = ov.querySelector('.tree');
+  if (!box || !t) return;
+  const w = Math.min(box.clientWidth, box.clientHeight / 1.35);
+  t.style.width = `${Math.floor(w)}px`; t.style.height = `${Math.floor(w * 1.35)}px`;
+};
+addEventListener('resize', () => { if (ov.querySelector('.treebox')) fitTree(); });
+
 export const tree = () => {
   game.mode = 'idle';
-  const keepScroll = ov.hidden ? 0 : ov.scrollTop;
   const owned = SKILLS.filter(s => lv(s.id)).length;
   const total = levels(SKILLS) / maxLevels(SKILLS);
   const s = skillById(sel) || skillById('heart'), L = lv(s.id), c = cost(s), ok = isOpen(s), maxed = L >= s.max;
@@ -45,18 +53,18 @@ export const tree = () => {
   }).join('');
 
   const part = PARTS[s.p];
+  const relicText = save.relics.length ? `유물 ${save.relics.length}개: ${save.relics.map(r => relicById(r)?.n).filter(Boolean).join(', ')}` : '';
   show(`<div class="bar"><b>용의 비늘 ${owned}/${SKILLS.length} · ${Math.floor(total * 100)}%</b><b class="gold">${gold(save.wallet)}</b></div>
-    <div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${parts}${lines}</svg>${nodes}</div>
+    <div class="treebox"><div class="tree"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${parts}${lines}</svg>${nodes}</div></div>
     <div class="det">
       <div class="row"><b class="gold">${s.full}</b><span>Lv ${L}/${s.max}</span></div>
       <p><span style="color:${part.c}">${part.n}</span> · ${s.d}</p>
-      <p>${maxed ? s.e(L) + ' (최대)' : `${L ? s.e(L) + ' → ' : ''}<b style="color:#f3e9d2">${s.e(L + 1)}</b>`}</p>
+      <p>${maxed ? effectText(s, L) + ' (최대)' : `${L ? effectText(s, L) + ' → ' : ''}<b style="color:#f3e9d2">${effectText(s, L + 1)}</b>`}</p>
       <div class="row"><span>${!ok ? '이어진 비늘을 먼저 여세요' : maxed ? '완성' : '비용 ' + gold(c)}</span><button class="btn" id="buy" ${canBuy ? '' : 'disabled'}>강화</button></div>
     </div>
-    ${save.relics.length ? `<p class="sub">유물: ${save.relics.map(r => relicById(r)?.n).filter(Boolean).join(', ')}</p>` : ''}
-    <button class="btn" id="go">${save.round}라운드 시작</button>
-    <button class="btn ghost" id="wp">${confirmWipe ? '정말 지울까요? 한 번 더 누르면 삭제' : '기록 초기화'}</button>`, { top: true });
-  ov.scrollTop = keepScroll;
+    ${relicText ? `<p class="sub tiny">${relicText}</p>` : ''}
+    <div class="actions"><button class="btn" id="go">${save.round}라운드 시작</button><button class="btn ghost" id="wp">${confirmWipe ? '한 번 더 누르면 삭제' : '초기화'}</button></div>`, { fit: true });
+  fitTree();
   justBought = null;
 
   $$('.nd').forEach(b => { b.onclick = () => { sel = b.dataset.k; confirmWipe = false; tree(); }; });

@@ -24,11 +24,15 @@ export const stats = () => {
   SKILLS.forEach(n => {
     const l = lv(n.id);
     if (!l) return;
-    for (const [k, v] of Object.entries(n.fx)) {
-      if (v === true) s[k] = true;
-      else if (MUL.has(k)) s[k] *= (1 - v) ** l;
-      else s[k] += v * l;
-    }
+    const apply = (fx, times) => {
+      for (const [k, v] of Object.entries(fx)) {
+        if (v === true) s[k] = true;
+        else if (MUL.has(k)) s[k] *= (1 - v) ** times;
+        else s[k] += v * times;
+      }
+    };
+    if (n.up) { apply(n.fx, 1); if (l > 1) apply(n.up, l - 1); }  // 역린 등: Lv1 해금, Lv2~ 강화
+    else apply(n.fx, l);
   });
   const R = hasRelic, c = B.claw;
   return {
