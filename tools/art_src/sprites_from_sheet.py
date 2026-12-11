@@ -7,6 +7,10 @@ import sys, json, numpy as np, cv2
 src, out_png, out_json = sys.argv[1:4]
 NAMES = ['gob', 'rat', 'shd', 'bur', 'sac', 'sha', 'gold', 'hero', 'sq']
 HEIGHT = {'gob': 36, 'rat': 26, 'shd': 38, 'bur': 34, 'sac': 42, 'sha': 40, 'gold': 34, 'hero': 54, 'sq': 46}  # 480 격자 기준 키(px)
+COLS = 3
+# 다른 시트: 4번째 인자로 {"cols":2,"names":[...],"height":{...}} JSON
+if len(sys.argv) > 4:
+    L = json.loads(sys.argv[4]); COLS = L['cols']; NAMES = L['names']; HEIGHT = L['height']
 INK = np.array([23, 8, 18], np.uint8)  # #120817 (BGR)
 
 im = cv2.imread(src); H, W = im.shape[:2]
@@ -21,8 +25,9 @@ im2 = im.copy(); im2[..., 1] = np.where(spill, np.maximum(r, b) + 10, g).clip(0,
 atlas_items, x_cursor = [], 0
 cells = []
 for k, name in enumerate(NAMES):
-    cy, cx = divmod(k, 3)
-    x0, x1, y0, y1 = cx * W // 3, (cx + 1) * W // 3, cy * H // 3, (cy + 1) * H // 3
+    rows = (len(NAMES) + COLS - 1) // COLS
+    cy, cx = divmod(k, COLS)
+    x0, x1, y0, y1 = cx * W // COLS, (cx + 1) * W // COLS, cy * H // rows, (cy + 1) * H // rows
     a = alpha_full[y0:y1, x0:x1]
     # 작은 잡티 제거(반짝이 별은 남김)
     n, lab, st, _ = cv2.connectedComponentsWithStats((a > 0).astype(np.uint8), 8)

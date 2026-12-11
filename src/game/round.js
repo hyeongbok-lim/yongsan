@@ -481,7 +481,7 @@ export const update = dt => {
   R.coins = R.coins.filter(c => !c.done);
 
   R.fx.forEach(f => { f.t += dt; if (f.k === 'dust') { f.x += f.vx * dt; f.y += f.vy * dt; } });
-  const LIFE = { sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
+  const LIFE = { ring: 0.5, sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
   R.fx = R.fx.filter(f => f.t < (LIFE[f.k] || 0.35));
   R.tx.forEach(o => { o.t += dt; o.y -= dt * 22; });
   R.tx = R.tx.filter(o => o.t < o.life);

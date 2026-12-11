@@ -13,6 +13,7 @@ import { currentDragon } from '../data/lineage.js';
 import { spr, FRAMES } from '../art/sprites.js';
 import { mobArt } from '../art/mobs.js';
 import { stageArt, hoardStage } from '../art/stage.js';
+import { clawArt } from '../art/claw.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
 import { game } from './state.js';
 import { clawPos, comboMul, clawInterval } from './round.js';
@@ -145,8 +146,15 @@ const drawClaws = () => {
     ctx.strokeStyle = pr > 0.82 ? 'rgba(255,90,80,.85)' : 'rgba(255,210,63,.25)'; ctx.lineWidth = 0.7;
     ctx.beginPath(); ctx.ellipse(q.x, q.y, st.rad, st.rad / 1.3, 0, 0, 7); ctx.stroke();
     pix();
-    const pressed = pr < 0.07, im = pressed ? spr.clawP : spr.claw;
-    ctx.drawImage(im, X(q.x) - (im.width >> 1), X(q.y - lift) - im.height + (pressed ? 6 : 4));
+    if (clawArt.ready) {
+      // 박힌 순간(주기 시작 8%) → 박힘, 내려오는 중(82% 이후) → 휘두름, 그 외 → 들어 올림
+      const im = pr < 0.08 ? clawArt.hit : pr > 0.82 ? clawArt.mid : clawArt.up;
+      const dig = pr < 0.08 ? 4 : 0;
+      ctx.drawImage(im, X(q.x) - (im.width >> 1), X(q.y - (pr < 0.08 ? 0 : lift)) - im.height + 6 + dig);
+    } else {
+      const pressed = pr < 0.07, im = pressed ? spr.clawP : spr.claw;
+      ctx.drawImage(im, X(q.x) - (im.width >> 1), X(q.y - lift) - im.height + (pressed ? 6 : 4));
+    }
   }
 };
 
@@ -234,6 +242,13 @@ export const draw = () => {
   }
 
   if (R) {
+    if (clawArt.ready) R.fx.forEach(f => {
+      if (f.k !== 'ring') return;
+      const im = clawArt.crack, k = f.t / 0.35, sc = (f.r * P * 2.3) / im.width;
+      ctx.globalAlpha = Math.max(0, 1 - k * 0.9);
+      ctx.drawImage(im, Math.round(X(f.x) - im.width * sc / 2), Math.round(X(f.y) - im.height * sc / 2), Math.round(im.width * sc), Math.round(im.height * sc));
+      ctx.globalAlpha = 1;
+    });
     R.th.slice().sort((a, b) => a.y - b.y).forEach(drawThief);
     R.coins.forEach(c => { const im = spr['coin' + (Math.floor((tm + c.vx) * 14) & 7)]; ctx.drawImage(im, X(c.x) - 5, X(c.y) - 5); });
     world();
