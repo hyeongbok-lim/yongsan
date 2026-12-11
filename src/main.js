@@ -62,8 +62,8 @@ setOnFinish(r => { go('result', r); if (r.newWeekBest && net) net.submitScore();
 // 입력: 플로팅 조이스틱. 누른 곳이 조이스틱 중심이 되고, 끌어낸 방향·거리만큼 발톱이 움직인다.
 const JOY = game.joy = { on: false, id: -1, cx: 0, cy: 0, x: 0, y: 0 };
 const JR = 34;       // 조이스틱 반경(판정 좌표)
-const DEAD = 3;      // 데드존
-const SPEED = 230;   // 최대 이동 속도(판정 좌표/초)
+const DEAD = 6;      // 데드존
+const SPEED = 170;   // 이동 속도(판정 좌표/초), 항상 일정
 cv.addEventListener('pointerdown', e => {
   unlock();
   if (JOY.on) return;
@@ -88,10 +88,11 @@ const steer = dt => {
   if (!JOY.on) return;
   const dx = JOY.x - JOY.cx, dy = JOY.y - JOY.cy, d = Math.hypot(dx, dy);
   if (d < DEAD) return;
-  const k = Math.min(1, (d - DEAD) / (JR - DEAD)), sp = SPEED * k * k * 0.6 + SPEED * k * 0.4;
+  // 방향만 보고 일정한 속도로 움직인다(끌어낸 거리에 따라 속도가 변하지 않음)
   const c = game.claw;
-  c.tx = Math.max(8, Math.min(VIEW.W - 8, c.tx + (dx / d) * sp * dt));
-  c.ty = Math.max(VIEW.CLAW_MIN_Y, Math.min(VIEW.H - 8, c.ty + (dy / d) * sp * dt));
+  c.tx = Math.max(8, Math.min(VIEW.W - 8, c.tx + (dx / d) * SPEED * dt));
+  c.ty = Math.max(VIEW.CLAW_MIN_Y, Math.min(VIEW.H - 8, c.ty + (dy / d) * SPEED * dt));
+  c.x = c.tx; c.y = c.ty; // 조이스틱 조작 중에는 따라오는 지연 없이 바로
 };
 
 // 백그라운드로 가면 오래 멈춘 뒤 돌아와도 한 번에 시간이 튀지 않게

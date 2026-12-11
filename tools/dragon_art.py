@@ -11,7 +11,7 @@ src/art/dragonData.js 에 '재질 + 명암' 픽셀 맵 데이터로 저장한다
 import sys, math, random, json
 import cairocffi as cairo
 
-W, H = 480, 270
+W, H = 480, 310
 # 재질 번호
 EMPTY, BODY, MEMB, HORN, BELLY, IVORY, DARK, EYE = 0, 1, 2, 3, 4, 5, 6, 7
 LEVELS = 7
@@ -73,92 +73,93 @@ def taper(pts, w0, w1, m, v0, v1):
 def bez(a, c, b, n=24):
     return [((1-t)**2*a[0] + 2*(1-t)*t*c[0] + t*t*b[0], (1-t)**2*a[1] + 2*(1-t)*t*c[1] + t*t*b[1]) for t in [i/n for i in range(n+1)]]
 
-# ───────────── 그림: 뒤 → 앞 ─────────────
-# 1) 뒤쪽(왼쪽) 날개: 크게 들어 올린 박쥐 날개
-WING = "M 196 128 Q 170 70 128 26 Q 96 10 52 4 Q 40 26 18 38 Q 30 62 6 84 Q 30 104 14 134 Q 50 140 52 172 Q 96 160 126 182 Q 150 158 182 160 Z"
-shape(WING, MEMB, light=(0.62, 0.18), ang=(-0.3, -0.9), rim=7, rim_v=0.08, hi=False)
-# 날개 막의 주름(손가락뼈 사이 결)
-for tip in [(52, 4), (18, 38), (6, 84), (14, 134), (52, 172), (126, 182)]:
-    for k in (-0.12, 0.12):
-        mx, my = 128 + (tip[0] - 128) * 0.55, 26 + (tip[1] - 26) * 0.55
-        stroke(f"M 128 26 Q {mx + k*40} {my + 10} {tip[0] + (128-tip[0])*0.08} {tip[1] + (26-tip[1])*0.08}", MEMB, 1, 0.22)
-# 날개 팔뼈 + 손가락뼈
-taper(bez((194, 126), (176, 70), (128, 26)), 11, 7, BODY, 0.75, 0.6)
-for tip, w in [((52, 4), 5), ((18, 38), 4.5), ((6, 84), 4), ((14, 134), 3.5), ((52, 172), 3)]:
-    taper(bez((128, 26), ((128 + tip[0]) / 2 + 4, (26 + tip[1]) / 2 - 8), tip), w, 1.5, BODY, 0.7, 0.4)
-taper([(128, 26), (124, 12), (132, 4)], 5, 1, IVORY, 0.9, 0.6)   # 손목 갈고리
+# ───────────── 그림: 정면, 머리를 숙인 용 (뒤 → 앞) ─────────────
+def mir(d):
+    """경로를 좌우 반전(x → 480 - x)"""
+    t = d.replace(',', ' ').split(); out = []; i = 0
+    while i < len(t):
+        k = t[i]; out.append(k); i += 1
+        n = {'M': 2, 'L': 2, 'Q': 4, 'C': 6, 'Z': 0}[k]
+        for j in range(0, n, 2):
+            out += [str(W - float(t[i + j])), t[i + j + 1]]
+        i += n
+    return ' '.join(out)
+def both(d, *a, **k):
+    shape(d, *a, **k); shape(mir(d), *a, **k)
 
-# 2) 꼬리: 왼쪽 아래로 휘감김
-TAIL = "M 120 214 Q 60 214 30 232 Q 4 250 26 262 Q 52 270 90 258 Q 60 262 44 254 Q 34 246 56 238 Q 90 230 132 236 Z"
-shape(TAIL, BODY, light=(0.7, 0.25), rim=4)
-taper([(26, 262), (10, 268), (4, 266)], 5, 1, HORN, 0.7, 0.4)
+# 1) 날개(양쪽으로 펼침): 손목이 위로, 손가락뼈가 아래로 퍼지고 막이 처진다
+WING = "M 168 150 Q 140 90 100 36 Q 70 46 40 58 Q 30 84 10 104 Q 26 140 6 178 Q 34 206 26 246 Q 64 250 84 278 Q 120 240 160 236 Z"
+both(WING, MEMB, light=(0.66, 0.2), ang=(-0.2, -0.95), rim=8, rim_v=0.1, hi=False)
+for s in (0, 1):
+    X = (lambda x: x) if s == 0 else (lambda x: W - x)
+    taper(bez((X(166), 150), (X(150), 88), (X(100), 36)), 12, 8, BODY, 0.8, 0.62)          # 팔뼈
+    for tip, w in [((40, 58), 6), ((10, 104), 5.5), ((6, 178), 5), ((26, 246), 4.5), ((84, 278), 4)]:
+        taper(bez((X(100), 36), (X((100 + tip[0]) / 2 + 6), (36 + tip[1]) / 2 - 4), (X(tip[0]), tip[1])), w, 2, BODY, 0.72, 0.42)
+    taper([(X(100), 36), (X(96), 20), (X(104), 8)], 7, 1, IVORY, 0.95, 0.55)               # 손목 갈고리
 
-# 3) 뒷다리(왼쪽)
-shape("M 96 196 Q 70 210 74 240 Q 80 258 104 262 L 140 262 Q 132 240 140 222 Z", BODY, light=(0.72, 0.22), rim=5)
-for x in (100, 112, 124):
-    taper(bez((x, 258), (x + 2, 266), (x + 8, 269), 10), 5, 1, IVORY, 0.85, 0.45)
+# 2) 어깨·가슴(머리 뒤 큰 덩어리)
+both("M 240 120 Q 190 118 160 140 Q 128 170 120 220 Q 118 262 150 292 L 240 296 Z", BODY, light=(0.78, 0.16), ang=(-0.5, -0.85), rim=9)
 
-# 4) 몸통: 보물산 위에 엎드린 큰 몸
-BODYP = "M 84 200 Q 96 150 170 132 Q 250 120 300 150 Q 340 176 330 226 Q 320 258 270 264 L 130 264 Q 88 252 84 200 Z"
-shape(BODYP, BODY, light=(0.82, 0.2), ang=(-0.4, -0.9), rim=8)
-# 배 비늘판(아래쪽 띠)
-for i in range(7):
-    y = 222 + i * 6
-    stroke(f"M {150 + i*2} {y} Q 215 {y + 8} {285 - i*3} {y - 2}", BELLY, 4, 0.62 - i * 0.04, cap='butt')
-    stroke(f"M {150 + i*2} {y + 2.6} Q 215 {y + 10.6} {285 - i*3} {y + 0.6}", BELLY, 1, 0.3, cap='butt')
-# 등 가시(몸통 윗선)
-for i, (x, y) in enumerate([(110, 166), (132, 150), (156, 140), (182, 134), (208, 131)]):
-    taper([(x, y + 4), (x - 6, y - 10 - (i % 2) * 4)], 7, 1, HORN, 0.78, 0.5)
+# 3) 앞발: 어깨에서 바깥 아래로, 바위를 움켜쥔 손
+ARM = "M 176 176 Q 132 180 104 214 Q 84 240 70 262 Q 58 282 76 292 L 182 292 Q 176 270 160 258 Q 172 230 198 214 Z"
+both(ARM, BODY, light=(0.86, 0.22), ang=(-0.6, -0.8), rim=6)
+for s in (0, 1):
+    X = (lambda x: x) if s == 0 else (lambda x: W - x)
+    # 손가락 마디(위에서 본 둥근 덩어리)
+    for i, x in enumerate((84, 112, 140, 166)):
+        cm.new_path(); cv.new_path()
+        for c, col in ((cm, (BODY * 30 / 255, 0, 0)),):
+            c.arc(X(x), 276 - (i in (1, 2)) * 4, 11, 0, 6.3); c.set_source_rgb(*col); c.fill()
+        g = cairo.RadialGradient(X(x) - 4, 270 - (i in (1, 2)) * 4, 1, X(x), 276, 12)
+        g.add_color_stop_rgb(0, 0.95, 0.95, 0.95); g.add_color_stop_rgb(1, 0.25, 0.25, 0.25)
+        cv.arc(X(x), 276 - (i in (1, 2)) * 4, 11, 0, 6.3); cv.set_source(g); cv.fill()
+        # 갈고리 발톱(아래로 휘어 바위에 박힘)
+        taper(bez((X(x), 282), (X(x) + (-4 if s == 0 else 4), 296), (X(x) + (3 if s == 0 else -3), 308)), 8, 1, IVORY, 0.98, 0.45)
 
-# 5) 목: 몸에서 S자로 솟아 머리로
-NECK = "M 214 150 Q 214 96 262 74 Q 300 58 330 86 Q 350 104 352 126 L 326 132 Q 322 108 304 98 Q 282 90 262 108 Q 246 124 250 156 Z"
-shape(NECK, BODY, light=(0.86, 0.26), ang=(-0.6, -0.7), rim=6)
-# 목 앞쪽 비늘판(밝은 띠)
-for i in range(8):
-    t = i / 7
-    x, y = 252 + t * 70, 150 - t * 50 + (t ** 2) * 20
-    stroke(f"M {x - 7} {y + 2} L {x + 3} {y - 3}", BELLY, 3, 0.66, cap='butt')
-# 목 갈기 가시
-for i, (x, y) in enumerate([(226, 112), (240, 92), (258, 78), (280, 68), (304, 70)]):
-    taper([(x, y + 4), (x - 10, y - 12 - (i % 2) * 5)], 8, 1, HORN, 0.8, 0.5)
+# 4) 목(짧게, 머리가 숙여져 있음)
+shape("M 196 90 Q 240 70 284 90 L 300 150 L 180 150 Z", BODY, light=(0.7, 0.22), rim=6)
 
-# 6) 앞다리(오른쪽): 보물산을 짚은 갈고리 손
-shape("M 282 196 Q 312 196 318 226 Q 322 246 340 254 L 342 266 L 286 266 Q 278 240 266 222 Z", BODY, light=(0.8, 0.24), rim=5)
-for x in (296, 310, 324, 338):
-    taper(bez((x, 260), (x + 4, 268), (x + 10, 269), 10), 6, 1, IVORY, 0.92, 0.45)
+# 5) 뿔: 정수리 옆에서 바깥 위로 크게 휘는 두 쌍
+for s in (0, 1):
+    X = (lambda x: x) if s == 0 else (lambda x: W - x)
+    pts = bez((X(196), 104), (X(150), 60), (X(128), 4), 44)
+    taper(pts, 24, 3, HORN, 0.95, 0.55)
+    for t in (0.18, 0.34, 0.5, 0.66):   # 마디 홈
+        x, y = pts[int(t * 44)]
+        cv.new_path(); cv.arc(x + (3 if s == 0 else -3), y + 1, 9 * (1 - t) + 2, 0, 6.3); cv.set_source_rgba(0, 0, 0, 0.22); cv.fill()
+    taper(bez((X(214), 100), (X(196), 66), (X(176), 50), 20), 10, 2, HORN, 0.85, 0.5)   # 작은 뿔
 
-# 7) 머리: 옆모습, 오른쪽 아래를 향해 길게 뻗은 주둥이
-HEAD = "M 330 92 Q 356 84 376 100 Q 400 112 430 128 Q 458 142 462 160 Q 462 172 446 174 Q 420 176 392 168 Q 370 162 354 158 Q 332 150 326 128 Q 322 106 330 92 Z"
-shape(HEAD, BODY, light=(0.9, 0.24), ang=(-0.55, -0.75), rim=5)
-# 아래턱(살짝 겹침, 어둡게)
-shape("M 356 152 Q 392 166 440 172 Q 452 174 446 180 Q 410 186 378 178 Q 358 172 352 160 Z", BODY, light=(0.5, 0.18), rim=3, hi=False)
-# 입선
-stroke("M 356 156 Q 400 168 450 170", DARK, 1.6, 0.0)
-# 이빨
-for x in (396, 410, 424, 438):
-    taper([(x, 168), (x + 1, 176)], 3, 1, IVORY, 0.95, 0.7)
-taper([(446, 168), (449, 180)], 4, 1, IVORY, 1.0, 0.7)
-# 눈썹 능선(무겁게 튀어나온 이마뼈)
-shape("M 340 104 Q 362 98 392 112 Q 382 116 366 116 Q 350 116 340 112 Z", BODY, light=(0.5, 0.2), rim=2, hi=False)
-stroke("M 342 103 Q 364 96 392 110", BODY, 1.4, 0.95)
-# 감은 눈(가늘고 길게) — 깨어나면 게임이 이 자리에 눈빛을 그린다
-stroke("M 352 120 Q 366 124 380 120", DARK, 1.8, 0.0)
-# 콧구멍 + 콧등 능선
-stroke("M 448 152 L 454 155", DARK, 2.2, 0.0)
-stroke("M 380 112 Q 420 126 452 146", BODY, 1.2, 0.98)
-# 볼 가시(뒤로)
-for i, (x, y) in enumerate([(338, 140), (334, 128), (342, 152)]):
-    taper([(x, y), (x - 18 - i * 3, y + 4 + i * 2)], 6, 1, HORN, 0.8, 0.45)
-# 턱 아래 수염 가시
-for i, x in enumerate((364, 376, 388, 400)):
-    taper(bez((x, 178), (x - 4, 186 + i), (x - 2, 194 + i * 2), 10), 4, 1, HORN, 0.75, 0.35)
-
-# 8) 뿔: 뒤로 크게 휘어 솟는 두 뿔(앞뿔이 더 크게)
-taper(bez((344, 98), (312, 52), (262, 30), 40), 15, 2, HORN, 0.92, 0.5)
-taper(bez((356, 94), (338, 46), (300, 22), 40), 12, 2, HORN, 0.72, 0.4)
-for t in (0.25, 0.45, 0.65):  # 뿔 마디
-    x, y = bez((344, 98), (312, 52), (262, 30), 40)[int(t * 40)]
-    cv.new_path(); cv.arc(x, y, 6 * (1 - t) + 1, 0, 6.3); cv.set_source_rgba(0, 0, 0, 0.18); cv.fill()
+# 6) 머리: 넓은 이마 → 광대 → 아래로 좁아지는 주둥이
+HEAD = "M 240 84 Q 290 86 318 112 Q 334 140 322 170 Q 306 200 284 224 Q 266 250 240 258 Q 214 250 196 224 Q 174 200 158 170 Q 146 140 162 112 Q 190 86 240 84 Z"
+shape(HEAD, BODY, light=(0.95, 0.24), ang=(-0.35, -0.95), rim=7)
+# 오른쪽 면 한 톤 어둡게(정면이지만 빛이 왼쪽 위)
+cv.save(); cv.new_path(); path(cv, HEAD); cv.clip(); cv.rectangle(240, 0, 240, 300); cv.set_source_rgba(0, 0, 0, 0.14); cv.fill(); cv.restore()
+# 주둥이 윗면(밝은 판) + 콧등 능선
+shape("M 240 150 Q 262 170 268 214 Q 258 240 240 246 Q 222 240 212 214 Q 218 170 240 150 Z", BODY, light=(1.0, 0.4), ang=(-0.3, -0.9), rim=3, rim_v=0.3)
+stroke("M 240 96 L 240 246", BODY, 1.6, 1.0)
+# 이마 비늘 판(마름모 줄)
+for i in range(6):
+    y = 98 + i * 9
+    stroke(f"M {234 - i} {y} L 240 {y + 5} L {246 + i} {y}", BODY, 1.2, 0.35)
+# 무거운 눈썹 갑판(V자) + 감은 눈
+for s in (0, 1):
+    X = (lambda x: x) if s == 0 else (lambda x: W - x)
+    d = f"M {X(166)} 126 Q {X(200)} 128 {X(232)} 150 L {X(230)} 158 Q {X(200)} 144 {X(170)} 140 Z"
+    shape(d, BODY, light=(0.55, 0.15), ang=(-0.2, -0.98), rim=2, hi=False)
+    stroke(f"M {X(166)} 125 Q {X(200)} 127 {X(232)} 149", BODY, 1.5, 0.98)
+    stroke(f"M {X(184)} 154 Q {X(204)} 160 {X(222)} 164", DARK, 2.2, 0.0)       # 감은 눈
+    stroke(f"M {X(186)} 158 Q {X(204)} 164 {X(220)} 168", BODY, 1, 0.2)
+    stroke(f"M {X(228)} 236 L {X(234)} 241", DARK, 2.6, 0.0)                   # 콧구멍
+    # 볼 가장자리 가시 프릴(바깥 아래로)
+    for i in range(6):
+        bx, by = X(160 + i * 6), 150 + i * 14
+        taper(bez((bx, by), (X(160 + i * 6 - 16), by + 4), (X(148 + i * 6 - 20), by + 14 + i), 10), 6, 1, HORN, 0.88, 0.4)
+    # 위턱 송곳니
+    for i, x in enumerate((206, 216, 226)):
+        taper([(X(x), 234 - i * 3), (X(x + 1), 248 - i * 2)], 4, 1, IVORY, 1.0, 0.6)
+# 정수리 가시 볏
+for i, (x, y, h) in enumerate([(240, 84, 22), (226, 90, 14), (254, 90, 14)]):
+    taper([(x, y + 6), (x, y - h)], 9, 1, HORN, 0.9, 0.5)
 
 # ───────────── 도트로 바꾸기 ─────────────
 val.flush(); mat.flush()
@@ -173,7 +174,7 @@ for y in range(H):
 
 random.seed(7)
 # 근육 결 균열(몸·목·머리 위 짧은 구불선)
-for k in range(1400):
+for k in range(900):
     x, y = random.randrange(W), random.randrange(H)
     if M[y][x] != BODY: continue
     a = random.random() * 6.28
@@ -190,9 +191,18 @@ for y in range(H):
     for x in range(W):
         if not M[y][x]: continue
         f = max(0, min(0.999, V[y][x])) * (LEVELS - 1)
-        k = int(f)
-        Q[y][x] = min(LEVELS - 1, k + (1 if (f - k) > (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 else 0))
-
+        k = int(f); fr = f - k
+        # 띠 경계(0.35~0.65)에서만 디더링 → 넓은 면은 또렷한 덩어리
+        up = fr > 0.65 or (0.35 <= fr <= 0.65 and (x + y) % 2 == 0)
+        Q[y][x] = min(LEVELS - 1, k + (1 if up else 0))
+# 고립 픽셀 정리: 상하좌우가 모두 같은 다른 톤이면 그 톤으로
+for _ in range(2):
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            if not M[y][x]: continue
+            n = [Q[y-1][x], Q[y+1][x], Q[y][x-1], Q[y][x+1]]
+            if n[0] == n[1] == n[2] == n[3] != Q[y][x] and all(M[yy][xx] == M[y][x] for yy, xx in ((y-1, x), (y+1, x), (y, x-1), (y, x+1))):
+                Q[y][x] = n[0]
 # 외곽선: 빈칸에 닿은 테두리 픽셀을 가장 어둡게(재질 유지)
 for y in range(H):
     for x in range(W):
@@ -214,7 +224,7 @@ while i < len(codes):
 data = "".join(out)
 js = f"""// 자동 생성: tools/dragon_art.py 가 만든 용 도트 데이터(재질×8 + 명암 0~6, ~개수~문자 는 반복). 직접 고치지 말고 스크립트를 고친다.
 export const DRAGON_W = {W}, DRAGON_H = {H};
-export const DRAGON_EYE = {{ x0: 352, x1: 380, y: 121 }};
+export const DRAGON_EYES = [{{ x: 184, y: 157, w: 38, tilt: 9 }}, {{ x: 258, y: 157, w: 38, tilt: -9 }}];
 export const DRAGON_DATA = {json.dumps(data)};
 """
 open('src/art/dragonData.js', 'w').write(js)
