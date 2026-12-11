@@ -12,6 +12,7 @@ import { lairFor, LAIR_EYES } from '../art/lair.js';
 import { currentDragon } from '../data/lineage.js';
 import { spr, FRAMES } from '../art/sprites.js';
 import { mobArt } from '../art/mobs.js';
+import { stageArt, hoardStage } from '../art/stage.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
 import { game } from './state.js';
 import { clawPos, comboMul, clawInterval } from './round.js';
@@ -186,7 +187,8 @@ export const draw = () => {
   oy = game.shake ? Math.round((Math.random() - 0.5) * game.shake * P) : 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#06030b'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   pix();
-  ctx.drawImage(CAVE, 0, 0);
+  if (stageArt.floor) { ctx.fillStyle = '#0d0818'; ctx.fillRect(0, 0, RENDER.W, RENDER.H); ctx.drawImage(stageArt.floor, 0, RENDER.H - stageArt.floor.height); }
+  else ctx.drawImage(CAVE, 0, 0);
 
   // 용: 잠든 동안 숨쉬기, 깨어나면 눈을 뜬다(눈빛 번짐)
   const waking = mode === 'wake', breath = waking ? 0 : Math.round(Math.sin(tm * 1.6) * 2);
@@ -221,7 +223,7 @@ export const draw = () => {
   }
 
   // 보물산과 반짝임
-  const h = hoardHeight(R ? R.disp : 0), m = hoardImage(h), mx = X(HX) - (m.width >> 1), my = X(HY) - m.height + 4;
+  const h = hoardHeight(R ? R.disp : 0), m = hoardStage(h) || hoardImage(h), mx = X(HX) - (m.width >> 1), my = X(HY) - m.height + 4;
   ctx.drawImage(m, mx, my);
   for (let i = 0; i < 4; i++) {
     const k = (tm * 1.3 + i * 0.37) % 1;
