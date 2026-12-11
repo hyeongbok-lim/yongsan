@@ -8,6 +8,7 @@ import { hash } from '../core/pixel.js';
 import { save } from '../core/save.js';
 import { CAVE } from '../art/cave.js';
 import { dragonImg } from '../art/dragon.js';
+import { lairFor, LAIR_EYES } from '../art/lair.js';
 import { currentDragon } from '../data/lineage.js';
 import { spr, FRAMES } from '../art/sprites.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
@@ -185,12 +186,29 @@ export const draw = () => {
   // 용: 잠든 동안 숨쉬기, 깨어나면 눈을 뜬다(눈빛 번짐)
   const waking = mode === 'wake', breath = waking ? 0 : Math.round(Math.sin(tm * 1.6) * 2);
   const D = currentDragon(save);
-  ctx.fillStyle = D.tint; ctx.fillRect(0, 0, RENDER.W, RENDER.H);
-  ctx.drawImage(dragonImg(D, waking), 0, 50 + breath);
-  if (waking) {
-    for (const ex of [205, 275]) { const gr = ctx.createRadialGradient(ex, 178, 2, ex, 178, 30); gr.addColorStop(0, 'rgba(255,190,60,.5)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(ex - 30, 148, 60, 60); }
+  const lair = lairFor(D);
+  if (lair) {
+    // 둥지 그림(용 + 동굴 윗부분). 숨쉬기는 아주 약한 밝기 변화로.
+    ctx.drawImage(lair, 0, 0);
+    if (!waking) { ctx.fillStyle = `rgba(0,0,0,${0.05 + 0.05 * Math.sin(tm * 1.6)})`; ctx.fillRect(0, 0, RENDER.W, 250); }
   } else {
-    for (let i = 0; i < 4; i++) { const k = (tm * 0.6 + i / 4) % 1; ctx.fillStyle = `rgba(160,140,190,${0.25 * (1 - k)})`; ctx.fillRect(226 + (i % 2) * 26 + Math.sin(k * 6 + i) * 4 | 0, 256 + breath + k * 18 | 0, 3, 2); }
+    ctx.fillStyle = D.tint; ctx.fillRect(0, 0, RENDER.W, RENDER.H);
+    ctx.drawImage(dragonImg(D, waking), 0, 50 + breath);
+  }
+  if (waking) {
+    // 눈을 뜬다: 빛나는 가는 눈 + 번짐
+    for (const e of LAIR_EYES) {
+      const cx = e.x + e.w / 2, gr = ctx.createRadialGradient(cx, e.y, 1, cx, e.y, 26);
+      gr.addColorStop(0, 'rgba(255,200,60,.55)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(cx - 26, e.y - 26, 52, 52);
+      for (let i = 0; i < e.w; i++) {
+        const y = Math.round(e.y + (i / e.w - 0.5) * e.tilt);
+        ctx.fillStyle = '#ffe27a'; ctx.fillRect(e.x + i, y - 1, 1, 2);
+        ctx.fillStyle = '#ff9a1a'; ctx.fillRect(e.x + i, y + 1, 1, 1);
+      }
+      ctx.fillStyle = '#14060a'; ctx.fillRect(Math.round(cx), e.y - 2, 2, 4);
+    }
+  } else {
+    for (let i = 0; i < 4; i++) { const k = (tm * 0.6 + i / 4) % 1; ctx.fillStyle = `rgba(190,170,220,${0.3 * (1 - k)})`; ctx.fillRect(226 + (i % 2) * 26 + Math.sin(k * 6 + i) * 4 | 0, 232 + k * 18 | 0, 3, 2); }
     world();
     for (let i = 0; i < 3; i++) { const k = (tm * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - k; label('z', 170 + k * 30 + i * 4, 90 - k * 40, '#b8a8ff', 7 + k * 6, 'center', 400); }
     ctx.globalAlpha = 1;
