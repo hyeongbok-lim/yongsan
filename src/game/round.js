@@ -2,7 +2,7 @@
 import { VIEW, BALANCE as B } from '../config/balance.js';
 import { THIEVES } from '../data/thieves.js';
 import { save, persist } from '../core/save.js';
-import { SFX } from '../core/audio.js';
+import { SFX, musicStop, hurry } from '../core/audio.js';
 import { HAPTIC } from '../core/haptics.js';
 import { weekId } from '../core/week.js';
 import { emit } from '../core/events.js';
@@ -14,6 +14,11 @@ import { game } from './state.js';
 
 const { W, H, HOARD_X: HX, HOARD_Y: HY, FLOOR_TOP } = VIEW;
 const rand = (a, b) => a + Math.random() * (b - a);
+
+// 발톱 단계(공격력 기준): 0 기본 · 1 달아오름 · 2 불꽃 · 3 마력. 그림·소리·흔들림이 같이 커진다.
+export const clawTier = st => (st.dmg >= 13 ? 3 : st.dmg >= 8 ? 2 : st.dmg >= 4 ? 1 : 0);
+export const TIER_NAME = ['', '달아오른 발톱', '불꽃 발톱', '마력의 발톱'];
+const ROCK = ['#3a2852', '#55407a', '#6e5698', '#2a1c3c', '#8a72b0'];
 
 let onFinish = () => {};
 export const setOnFinish = f => { onFinish = f; };
@@ -54,7 +59,9 @@ export const newRound = () => {
   };
   game.R.hoard = game.R.disp = Math.round(game.R.target * st.startGold);
   if (save.summonGolden) { save.summonGolden = false; game.R.summon = 1.2; }
-  game.mode = 'play';
+  const tier = clawTier(st);
+  if (tier > (save.seenTier || 0)) { save.seenTier = tier; game.R.tierUp = tier; }
+  game.mode = 'play'; hurry(false);
 };
 
 // 가중치로 도둑 종류 고르기
@@ -174,7 +181,10 @@ const hittable = t => game.st.reveal || !t.hidden;
 const hit = (t, dmg, crit, push = 4) => {
   if (!hittable(t)) return false;
   if (t.sh && !game.st.pierce && !(Math.random() < game.st.crush)) { t.sh = false; t.fl = 0.12; text(t.x, t.y - 14, '막음', '#c0c8d8', 8); SFX.block(); return true; }
+  const R = game.R;
+  if (t.sh) { for (let i = 0; i < 7; i++) R.fx.push({ k: 'shard', x: t.x, y: t.y - 12, vx: rand(-70, 70), vy: rand(-90, -20), t: 0 }); SFX.shatter(); }
   t.sh = false;
+  R.fx.push({ k: 'spark', x: t.x + rand(-3, 3), y: t.y - 10 + rand(-3, 3), t: 0, c: crit });
   if (t.T.boss) { dmg *= game.st.bossMul; push = 1.5; }
   t.hp -= dmg; t.fl = 0.12;
   const a = Math.atan2(t.y - game.claw.y, t.x - game.claw.x);
@@ -207,11 +217,20 @@ const strike = (x, y) => {
       .sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))
       .slice(0, 2).forEach(t => { R.fx.push({ k: 'bolt', x: from.x, y: from.y, x2: t.x, y2: t.y, t: 0 }); hit(t, st.dmg * 2, false); });
   }
-  R.fx.push({ k: 'ring', x, y, t: 0, r: st.rad });
-  for (let i = 0; i < 6; i++) R.fx.push({ k: 'dust', x, y, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 30, t: 0 });
-  if (cr) { game.stop = 0.05; game.shake = Math.max(game.shake, 4); text(x, y - 26, '치명타!', '#ff6b5a', 10, 0.6); SFX.crit(); HAPTIC.crit(); R.fx.push({ k: 'flash', t: 0 }); emit('crit'); }
-  else if (any) SFX.hit();
-  else SFX.miss();
+  // 타격 연출: 섬광 + 충격파 + 균열 + 튀는 돌조각 + 화면 쿵. 발톱 단계가 높을수록 커진다.
+  const tier = clawTier(st);
+  R.fx.push({ k: 'ring', x, y, t: 0, r: st.rad, tier });
+  R.fx.push({ k: 'impact', x, y, t: 0, r: st.rad, tier, cr });
+  const nRock = 5 + tier * 3 + (cr ? 6 : 0) + (any ? 2 : 0);
+  for (let i = 0; i < nRock; i++) R.fx.push({ k: 'rock', x: x + rand(-0.4, 0.4) * st.rad, y: y + rand(-0.2, 0.2) * st.rad, vx: rand(-1, 1) * (70 + tier * 18), vy: -rand(40, 95 + tier * 15), t: 0, c: ROCK[i % ROCK.length], s: Math.random() < 0.35 ? 2 : 1 });
+  if (tier >= 1) for (let i = 0; i < tier * 3; i++) R.fx.push({ k: 'ember', x: x + rand(-0.5, 0.5) * st.rad, y, vx: rand(-25, 25), vy: -rand(30, 70), t: 0, tier });
+  game.kick = Math.max(game.kick || 0, cr ? 5 : any ? 2.6 + tier * 0.5 : 1.4);
+  game.shake = Math.max(game.shake, cr ? 6 : any ? 2.2 + tier * 0.6 : 0.8);
+  // 히트스톱: 맞혔을 때 아주 짧게 멈춘다(연타로 느려지지 않게 0.2초에 한 번만)
+  if (any && game.tm - (game.lastStop || 0) > 0.2) { game.stop = Math.max(game.stop, cr ? 0.07 : 0.035); game.lastStop = game.tm; }
+  SFX.slam(tier, cr ? 'crit' : any ? 'hit' : 'miss');
+  if (cr) { text(x, y - 26, '치명타!', '#ff6b5a', 10, 0.6); HAPTIC.crit(); R.fx.push({ k: 'flash', t: 0 }); emit('crit'); }
+  else if (any) HAPTIC.hit();
 };
 
 // 발톱 위치: 0번은 손가락, 나머지는 주위를 돈다
@@ -265,7 +284,9 @@ const wakeUp = () => {
   // 남은 도둑은 놀라서 훔친 금화를 떨어뜨리고 사라진다
   R.th.forEach(t => { if (!t.dead) { R.hoard += t.carry; R.fx.push({ k: 'poof', x: t.x, y: t.y, t: 0 }); t.dead = true; } });
   text(135, 262, '용이 깨어났다', '#ff6b5a', 14, 1.6);
-  SFX.wake(); game.shake = 6;
+  musicStop(0.35); SFX.dragonRoar(1);
+  game.shake = 10; game.kick = 6; R.quake = 1.4;
+  R.fx.push({ k: 'roar', t: 0 }); R.fx.push({ k: 'wakeflash', t: 0 });
 };
 
 const finish = () => {
@@ -403,7 +424,7 @@ const roar = () => {
   R.th.forEach(t => { if (!t.dead) t.stun = st.roarLen; });
   R.fx.push({ k: 'roar', t: 0 });
   text(135, 262, '포효!', '#ff6b5a', 14, 0.9);
-  game.shake = 6; SFX.wake();
+  game.shake = 6; SFX.roar();
 };
 
 const updateTech = dt => {
@@ -453,6 +474,8 @@ export const update = dt => {
     }
     updateTech(dt);
     updateEvents(dt);
+    if (!R.hurry && R.dur - R.t < 6) { R.hurry = true; hurry(true); }
+    if (R.tierUp && R.t > 0.6) { text(135, 300, TIER_NAME[R.tierUp] + '!', ['#fff', '#ffb060', '#ff7a40', '#d8a8ff'][R.tierUp], 14, 1.6); R.tierUp = 0; game.shake = 4; SFX.relic(); }
     if (R.t >= R.dur) wakeUp();
   }
 
@@ -480,11 +503,15 @@ export const update = dt => {
   if (R.coins.length > 400) R.coins.splice(0, R.coins.length - 400);
   R.coins = R.coins.filter(c => !c.done);
 
-  R.fx.forEach(f => { f.t += dt; if (f.k === 'dust') { f.x += f.vx * dt; f.y += f.vy * dt; } });
-  const LIFE = { ring: 0.5, sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
+  R.fx.forEach(f => {
+    f.t += dt;
+    if (f.k === 'dust' || f.k === 'ember') { f.x += f.vx * dt; f.y += f.vy * dt; }
+    else if (f.k === 'rock' || f.k === 'shard') { f.vy += 380 * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+  });
+  const LIFE = { ring: 0.6, impact: 0.16, rock: 0.5, shard: 0.5, spark: 0.16, ember: 0.7, wakeflash: 1.2, sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
   R.fx = R.fx.filter(f => f.t < (LIFE[f.k] || 0.35));
   R.tx.forEach(o => { o.t += dt; o.y -= dt * 22; });
   R.tx = R.tx.filter(o => o.t < o.life);
 
-  if (game.mode === 'wake') { R.wake += dt; if (R.wake > 1.8 && !R.coins.length) finish(); }
+  if (game.mode === 'wake') { if (R.wake < (R.quake || 0)) game.shake = Math.max(game.shake, 6 * (1 - R.wake / R.quake)); R.wake += dt; if (R.wake > 2.2 && !R.coins.length) finish(); }
 };

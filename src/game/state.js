@@ -6,6 +6,7 @@ export const game = {
   st: null,       // 이번 라운드 시작 시점의 능력치
   tm: 0,          // 누적 시간(초)
   shake: 0,       // 화면 흔들림 세기
+  kick: 0,        // 내려찍을 때 화면이 아래로 쿵 내려앉는 양
   stop: 0,        // 히트스톱 남은 시간
   slow: 1,        // 슬로모션 배율
   lastCoin: 0,

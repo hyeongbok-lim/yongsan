@@ -20,7 +20,8 @@ const run = (style, ms) => {
 };
 
 export const HAPTIC = {
-  crit: () => run('LIGHT', 15),
+  hit: () => run('LIGHT', 8),
+  crit: () => run('MEDIUM', 18),
   jackpot: () => run('HEAVY', [40, 30, 60]),
   pass: () => run('success', [30, 40, 30]),
 };

@@ -4,7 +4,8 @@ import './style.css';
 
 import { VIEW } from './config/balance.js';
 import { cv, resize, toGame } from './core/screen.js';
-import { unlock } from './core/audio.js';
+import { unlock, music } from './core/audio.js';
+import { isBossRound } from './game/stats.js';
 import { save, persist, totalLevels } from './core/save.js';
 import { setOwnedLevels } from './data/skills.js';
 setOwnedLevels(totalLevels);
@@ -13,7 +14,7 @@ import { hide } from './ui/overlay.js';
 import { game } from './game/state.js';
 import { newRound, update, text, setOnFinish } from './game/round.js';
 import { draw } from './game/render.js';
-import { register, go } from './scenes/router.js';
+import { register, go, onGo } from './scenes/router.js';
 import { title } from './scenes/title.js';
 import { result } from './scenes/result.js';
 import { relics } from './scenes/relics.js';
@@ -26,6 +27,15 @@ import { codex } from './scenes/codex.js';
 import { setNotice } from './scenes/title.js';
 import { setAdConfig, banner } from './core/ads.js';
 import './game/meta.js';
+
+// 배경음악: 라운드는 긴박한 곡(보스 라운드는 보스 곡), 메뉴는 둥지 곡. 정산 화면은 짧은 팡파르 뒤 둥지 곡.
+let toTitle = 0;
+onGo(name => {
+  clearTimeout(toTitle);
+  if (name === 'play') music(isBossRound(save.round) ? 'boss' : 'play');
+  else if (name === 'result') toTitle = setTimeout(() => music('title'), 1600);
+  else if (name !== 'blocked') music('title');
+});
 
 // 장면
 register('title', title);

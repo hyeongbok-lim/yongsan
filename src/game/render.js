@@ -16,7 +16,7 @@ import { stageArt, hoardStage } from '../art/stage.js';
 import { clawArt } from '../art/claw.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
 import { game } from './state.js';
-import { clawPos, comboMul, clawInterval } from './round.js';
+import { clawPos, comboMul, clawInterval, clawTier } from './round.js';
 
 const { W, H, HOARD_X: HX, HOARD_Y: HY } = VIEW;
 const P = RENDER.P;
@@ -24,6 +24,24 @@ const X = v => Math.round(v * P);
 let ox = 0, oy = 0; // 화면 흔들림(픽셀)
 
 // 두 좌표계 전환
+const TIER_RGB = ['255,225,160', '255,160,70', '255,100,50', '210,150,255', '255,90,80']; // 발톱 단계별 색(마지막은 치명타)
+// 범위 비늘만큼 발톱 그림을 키운다(최근접 확대, 단계별 캐시)
+const scaledCache = new Map();
+const scaled = (im, k) => {
+  if (k === 1) return im;
+  let m = scaledCache.get(im); if (!m) scaledCache.set(im, m = new Map());
+  let c = m.get(k);
+  if (!c) { c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); m.set(k, c); }
+  return c;
+};
+// 단색 실루엣(외곽 빛·달군 효과용)
+const silCache = new Map();
+const silhouette = (im, rgb) => {
+  const key = rgb; let m = silCache.get(im); if (!m) silCache.set(im, m = new Map());
+  let c = m.get(key);
+  if (!c) { c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${rgb})`; g.fillRect(0, 0, c.width, c.height); m.set(key, c); }
+  return c;
+};
 const pix = () => ctx.setTransform(scale, 0, 0, scale, ox * scale, oy * scale);
 const world = () => ctx.setTransform(scale * P, 0, 0, scale * P, ox * scale, oy * scale);
 
@@ -79,10 +97,32 @@ const drawFx = f => {
   if (f.k === 'goldflash') { const a = Math.max(0, 1 - f.t / 0.9); ctx.fillStyle = `rgba(255,210,63,${0.45 * a})`; ctx.fillRect(0, 0, W, H); return; }
   if (f.k === 'tierflash') { const a = Math.max(0, 1 - f.t / 0.5); ctx.fillStyle = ['rgba(255,210,63,', 'rgba(255,243,160,', 'rgba(255,154,60,', 'rgba(255,90,60,'][f.tier] + (0.12 + 0.06 * f.tier) * a + ')'; ctx.fillRect(0, 0, W, H); return; }
   if (f.k === 'flash') { ctx.fillStyle = `rgba(255,255,255,${0.18 * (1 - f.t / 0.12)})`; ctx.fillRect(0, 0, W, H); return; }
+  if (f.k === 'wakeflash') { const a = Math.max(0, 1 - f.t / 1.2); ctx.fillStyle = `rgba(200,30,40,${0.28 * a * (0.6 + 0.4 * Math.sin(f.t * 30))})`; ctx.fillRect(0, 0, W, H); return; }
   if (f.k === 'ring') {
-    ctx.strokeStyle = `rgba(255,220,140,${Math.max(0, 1 - k)})`; ctx.lineWidth = 0.8; ctx.beginPath();
-    const r = f.r * (0.6 + k * 0.6); ctx.ellipse(f.x, f.y, r, r / 1.3, 0, 0, 7); ctx.stroke();
-    if (k < 0.8) { ctx.strokeStyle = `rgba(10,6,20,${0.8 - k})`; ctx.lineWidth = 0.6; for (let i = 0; i < 5; i++) { const a = i * 1.26 + f.x; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(a) * f.r * 0.7, f.y + Math.sin(a) * f.r * 0.5); ctx.stroke(); } }
+    if (!clawArt.ready) {
+      ctx.strokeStyle = `rgba(255,220,140,${Math.max(0, 1 - k)})`; ctx.lineWidth = 0.8; ctx.beginPath();
+      const r = f.r * (0.6 + k * 0.6); ctx.ellipse(f.x, f.y, r, r / 1.3, 0, 0, 7); ctx.stroke();
+    }
+  } else if (f.k === 'impact') {
+    // 섬광(가운데 흰 원이 빠르게 줄어듦) + 두꺼운 충격파 고리
+    const q = f.t / 0.16, c = TIER_RGB[f.cr ? 4 : f.tier];
+    ctx.fillStyle = `rgba(255,250,235,${0.9 * (1 - q)})`; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * 0.6 * (1 - q * 0.7), f.r * 0.45 * (1 - q * 0.7), 0, 0, 7); ctx.fill();
+    const r = f.r * (0.55 + q * (0.9 + f.tier * 0.15));
+    ctx.strokeStyle = `rgba(${c},${1 - q})`; ctx.lineWidth = 2.4 * (1 - q) + 0.4; ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r / 1.3, 0, 0, 7); ctx.stroke();
+    if (f.cr || f.tier >= 2) { ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; ctx.lineWidth = 0.6; ctx.beginPath(); ctx.ellipse(f.x, f.y, r * 1.25, r / 1.04, 0, 0, 7); ctx.stroke(); }
+  } else if (f.k === 'rock') {
+    ctx.globalAlpha = Math.max(0, 1 - (f.t / 0.5) ** 2); ctx.fillStyle = f.c; ctx.fillRect(f.x, f.y, f.s, f.s);
+    ctx.fillStyle = 'rgba(220,200,255,.5)'; ctx.fillRect(f.x, f.y, f.s, 0.5); ctx.globalAlpha = 1;
+  } else if (f.k === 'shard') {
+    ctx.fillStyle = `rgba(210,220,235,${Math.max(0, 1 - f.t / 0.5)})`; ctx.fillRect(f.x, f.y, 1.4, 0.8);
+  } else if (f.k === 'ember') {
+    const q = f.t / 0.7; ctx.fillStyle = `rgba(${TIER_RGB[f.tier]},${1 - q})`; ctx.fillRect(f.x + Math.sin(f.t * 14 + f.vx) * 1.5, f.y, 1.1, 1.1);
+  } else if (f.k === 'spark') {
+    // 맞은 자리 별 모양 섬광
+    const q = f.t / 0.16, L = (f.c ? 9 : 6) * (1 - q * 0.5);
+    ctx.strokeStyle = f.c ? `rgba(255,243,160,${1 - q})` : `rgba(255,255,255,${1 - q})`; ctx.lineWidth = 1.1 * (1 - q) + 0.3;
+    ctx.beginPath(); ctx.moveTo(f.x - L, f.y); ctx.lineTo(f.x + L, f.y); ctx.moveTo(f.x, f.y - L * 0.8); ctx.lineTo(f.x, f.y + L * 0.8);
+    ctx.moveTo(f.x - L * 0.45, f.y - L * 0.45); ctx.lineTo(f.x + L * 0.45, f.y + L * 0.45); ctx.moveTo(f.x + L * 0.45, f.y - L * 0.45); ctx.lineTo(f.x - L * 0.45, f.y + L * 0.45); ctx.stroke();
   } else if (f.k === 'dust') {
     ctx.fillStyle = `rgba(180,160,210,${Math.max(0, 1 - k)})`; ctx.fillRect(f.x, f.y, 1.2, 1.2);
   } else if (f.k === 'poof') {
@@ -135,25 +175,74 @@ const drawEvents = () => {
 };
 
 // 발톱: 공중에 떠 있다가 주기 끝 18%에 내려찍는다. 직전엔 그림자가 진해지고 테두리가 붉어진다.
+// 강화가 눈에 보이게: 범위 → 발톱 크기, 공격력 → 단계별 기운(달아오름·불꽃·마력), 속도 → 잔상,
+// 치명타 → 발톱 끝 반짝임(예리하면 붉게), 파편 → 바깥 점선 범위.
 const drawClaws = () => {
-  const { R, st, tm } = game, iv = clawInterval();
+  const { R, st, tm } = game, iv = clawInterval(), tier = clawTier(st);
+  const sc = Math.round(Math.max(1, Math.min(1.6, st.rad / B.claw.radius)) * 8) / 8;
+  const fast = st.iv < B.claw.interval * 0.62 ? 3 : st.iv < B.claw.interval * 0.82 ? 2 : 1;
   for (let i = 0; i < st.claws; i++) {
     const q = clawPos(i), pr = Math.min(1, Math.max(0, R.ct[i]) / iv);
-    const lift = pr < 0.82 ? 18 + Math.sin(tm * 5 + i) * 2 : 18 * (1 - (pr - 0.82) / 0.18);
+    const down = pr > 0.82, stuck = pr < 0.08;
+    const lift = !down ? 18 + Math.sin(tm * 5 + i) * 2 : 18 * (1 - (pr - 0.82) / 0.18);
     world();
     const sr = st.rad * (1.1 - pr * 0.3);
     ctx.fillStyle = `rgba(0,0,0,${0.2 + pr * 0.35})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, sr, sr / 1.3, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = pr > 0.82 ? 'rgba(255,90,80,.85)' : 'rgba(255,210,63,.25)'; ctx.lineWidth = 0.7;
+    ctx.strokeStyle = down ? 'rgba(255,90,80,.85)' : 'rgba(255,210,63,.25)'; ctx.lineWidth = down ? 1 : 0.7;
     ctx.beginPath(); ctx.ellipse(q.x, q.y, st.rad, st.rad / 1.3, 0, 0, 7); ctx.stroke();
+    if (st.splash) {
+      const or = st.rad * (1 + B.tech.splashPerLv * st.splash);
+      ctx.setLineDash([2, 2]); ctx.strokeStyle = 'rgba(255,210,63,.18)'; ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.ellipse(q.x, q.y, or, or / 1.3, 0, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    }
     pix();
-    if (clawArt.ready) {
-      // 박힌 순간(주기 시작 8%) → 박힘, 내려오는 중(82% 이후) → 휘두름, 그 외 → 들어 올림
-      const im = pr < 0.08 ? clawArt.hit : pr > 0.82 ? clawArt.mid : clawArt.up;
-      const dig = pr < 0.08 ? 4 : 0;
-      ctx.drawImage(im, X(q.x) - (im.width >> 1), X(q.y - (pr < 0.08 ? 0 : lift)) - im.height + 6 + dig);
-    } else {
+    if (!clawArt.ready) {
       const pressed = pr < 0.07, im = pressed ? spr.clawP : spr.claw;
       ctx.drawImage(im, X(q.x) - (im.width >> 1), X(q.y - lift) - im.height + (pressed ? 6 : 4));
+      continue;
+    }
+    const im = scaled(stuck ? clawArt.hit : down ? clawArt.mid : clawArt.up, sc);
+    const w = im.width, h = im.height, x0 = X(q.x) - (w >> 1), y0 = X(q.y - (stuck ? 0 : lift)) - h + 6 + (stuck ? 4 : 0);
+    const cx = x0 + w / 2, cy = y0 + h * 0.55;
+    // 기운(공격력 단계)
+    if (tier) {
+      const rgb = TIER_RGB[tier], pulse = 0.8 + 0.2 * Math.sin(tm * 6 + i);
+      ctx.globalCompositeOperation = 'lighter';
+      const gr = ctx.createRadialGradient(cx, cy, 2, cx, cy, h * (0.55 + tier * 0.12));
+      gr.addColorStop(0, `rgba(${rgb},${0.22 * tier * pulse})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(cx - h, cy - h, h * 2, h * 2);
+      ctx.globalCompositeOperation = 'source-over';
+      // 빛나는 외곽선: 단색 실루엣을 사방으로 1~2px 밀어 그린다
+      const sil = silhouette(im, rgb), o = tier >= 2 ? 2 : 1;
+      ctx.globalAlpha = (0.45 + 0.15 * tier) * pulse;
+      for (const [dx, dy] of [[-o, 0], [o, 0], [0, -o], [0, o]]) ctx.drawImage(sil, x0 + dx, y0 + dy);
+      ctx.globalAlpha = 1;
+      for (let j = 0, n = tier * 4; j < n; j++) {
+        const k = (tm * (0.8 + tier * 0.15) + j / n) % 1;
+        const ex = Math.round(cx + (hash(j, i + 7) - 0.5) * w * 0.9 + Math.sin(k * 7 + j) * 3), ey = Math.round(y0 + h * 0.85 - k * h * 1.2);
+        ctx.fillStyle = `rgba(${rgb},${1 - k})`; ctx.fillRect(ex, ey, k < 0.4 ? 2 : 1, k < 0.4 ? 2 : 1);
+      }
+      if (tier >= 3 && (Math.floor(tm * 14 + i * 3) % 6) === 0) {
+        ctx.strokeStyle = 'rgba(235,210,255,.9)'; ctx.lineWidth = 1; ctx.beginPath();
+        let lx = cx + (hash(Math.floor(tm * 14), i) - 0.5) * w, ly = y0 + 4; ctx.moveTo(lx, ly);
+        for (let z = 0; z < 4; z++) { lx += (hash(z, Math.floor(tm * 14) + i) - 0.5) * 14; ly += h / 4; ctx.lineTo(lx, ly); }
+        ctx.stroke();
+      }
+    }
+    // 잔상(속도): 내려오는 동안 위쪽에 흐릿하게
+    if (down) {
+      for (let g = fast; g >= 1; g--) { ctx.globalAlpha = 0.28 / g; ctx.drawImage(im, x0, y0 - g * (5 + fast * 2)); }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,240,220,.35)';
+      for (let z = 0; z < 2 + fast; z++) ctx.fillRect(x0 + Math.round(w * (0.2 + z * 0.6 / (1 + fast))), y0 - 10 - fast * 4, 1, 8 + fast * 4);
+    }
+    ctx.drawImage(im, x0, y0);
+    if (tier >= 2) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = (tier === 2 ? 0.22 : 0.28) * (0.7 + 0.3 * Math.sin(tm * 8 + i)); ctx.drawImage(silhouette(im, TIER_RGB[tier]), x0, y0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+    // 발톱 끝 반짝임(치명타 확률만큼 자주)
+    if (hash(Math.floor(tm * 7), i + 3) < st.crit * 2.4) {
+      const tx = Math.round(x0 + w * (0.25 + hash(Math.floor(tm * 7), i) * 0.5)), ty = Math.round(y0 + h - 5);
+      ctx.fillStyle = st.critMul > B.claw.critMul ? '#ff6b5a' : '#ffffff';
+      ctx.fillRect(tx, ty - 3, 1, 7); ctx.fillRect(tx - 3, ty, 7, 1); ctx.fillStyle = '#fff'; ctx.fillRect(tx, ty, 1, 1);
     }
   }
 };
@@ -192,7 +281,7 @@ export const draw = () => {
   const { R, tm, mode } = game;
   ctx.imageSmoothingEnabled = false;
   ox = game.shake ? Math.round((Math.random() - 0.5) * game.shake * P) : 0;
-  oy = game.shake ? Math.round((Math.random() - 0.5) * game.shake * P) : 0;
+  oy = (game.shake ? Math.round((Math.random() - 0.5) * game.shake * P) : 0) + Math.round((game.kick || 0) * P);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#06030b'; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   pix();
   if (stageArt.floor) { ctx.fillStyle = '#0d0818'; ctx.fillRect(0, 0, RENDER.W, RENDER.H); ctx.drawImage(stageArt.floor, 0, RENDER.H - stageArt.floor.height); }
@@ -244,8 +333,8 @@ export const draw = () => {
   if (R) {
     if (clawArt.ready) R.fx.forEach(f => {
       if (f.k !== 'ring') return;
-      const im = clawArt.crack, k = f.t / 0.35, sc = (f.r * P * 2.3) / im.width;
-      ctx.globalAlpha = Math.max(0, 1 - k * 0.9);
+      const im = clawArt.crack, k = f.t / 0.6, sc = (f.r * P * 2.3) / im.width;
+      ctx.globalAlpha = Math.max(0, 1 - k ** 1.6);
       ctx.drawImage(im, Math.round(X(f.x) - im.width * sc / 2), Math.round(X(f.y) - im.height * sc / 2), Math.round(im.width * sc), Math.round(im.height * sc));
       ctx.globalAlpha = 1;
     });
@@ -272,4 +361,5 @@ export const draw = () => {
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   game.shake = Math.max(0, game.shake - 0.5);
+  game.kick = game.kick > 0.2 ? game.kick * 0.7 : 0;
 };

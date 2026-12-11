@@ -1,7 +1,7 @@
 // 설정·계정: 로그인 상태, 구글(·애플) 계정 연동, 닉네임, 진동, 계정 삭제
 import { save, persist } from '../core/save.js';
 import { show, on, $, esc } from '../ui/overlay.js';
-import { unlock } from '../core/audio.js';
+import { unlock, applyAudioPrefs } from '../core/audio.js';
 import { go } from './router.js';
 import { APP_VERSION } from './title.js';
 
@@ -27,6 +27,8 @@ export const settings = () => {
     <div class="det">
       <div class="row"><span>닉네임 바꾸기</span></div>
       <div class="row"><input id="nm" maxlength="12" value="${esc(save.name)}" aria-label="닉네임"><button class="btn" id="nmok" style="font-size:13px;padding:8px 12px">저장</button></div>
+      <div class="row"><span>배경음악</span><button class="btn ghost" id="bgm">${save.bgm === false ? '꺼짐' : '켜짐'}</button></div>
+      <div class="row"><span>효과음</span><button class="btn ghost" id="sfx">${save.sfx === false ? '꺼짐' : '켜짐'}</button></div>
       <div class="row"><span>진동</span><button class="btn ghost" id="hp">${save.haptics === false ? '꺼짐' : '켜짐'}</button></div>
     </div>
     <p class="sub"><a class="gold" href="./privacy.html" target="_blank" rel="noopener">개인정보처리방침</a> · <a class="gold" href="./terms.html" target="_blank" rel="noopener">이용약관</a></p>
@@ -43,6 +45,8 @@ export const settings = () => {
   on('#g', () => act('구글 계정 연결 중…', () => net.linkGoogle()));
   on('#a', () => act('Apple 계정 연결 중…', () => net.linkApple()));
   on('#nmok', () => { const v = $('#nm').value; net ? net.setName(v) : (save.name = v.trim().slice(0, 16) || save.name, persist()); settings(); });
+  on('#bgm', () => { save.bgm = save.bgm === false; persist(); applyAudioPrefs(); settings(); });
+  on('#sfx', () => { save.sfx = save.sfx === false; persist(); settings(); });
   on('#hp', () => { save.haptics = save.haptics === false; persist(); settings(); });
   on('#back', () => { confirmDelete = 0; go('title'); });
   on('#del', () => {
