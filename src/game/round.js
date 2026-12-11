@@ -3,6 +3,7 @@ import { VIEW, BALANCE as B } from '../config/balance.js';
 import { THIEVES } from '../data/thieves.js';
 import { save, persist } from '../core/save.js';
 import { SFX } from '../core/audio.js';
+import { HAPTIC } from '../core/haptics.js';
 import { fmt } from '../core/format.js';
 import { hoardHeight } from '../art/hoard.js';
 import { stats, targetFor, isBossRound } from './stats.js';
@@ -128,6 +129,13 @@ const kill = (t, crit) => {
   R.hoard += v; R.kills++;
   R.combo = R.comboT > 0 ? R.combo + 1 : 1;
   R.maxCombo = Math.max(R.maxCombo, R.combo);
+  const tier = B.combo.tiers.indexOf(R.combo);
+  if (tier >= 0) {
+    text(135, 300, `${R.combo} 콤보!`, ['#ffd23f', '#fff3a0', '#ff9a3c', '#ff5a3c'][tier], 14 + tier * 4, 1.1);
+    R.fx.push({ k: 'tierflash', t: 0, tier });
+    game.shake = Math.max(game.shake, 2 + tier * 2);
+    SFX.comboTier(tier);
+  }
   R.comboT = st.comboWindow;
   if (st.breath) R.breath = Math.min(B.tech.breathMax, R.breath + st.breathFill);
   burst(t.x, t.y, Math.min(16, 3 + Math.floor(v / 6)));
@@ -137,7 +145,9 @@ const kill = (t, crit) => {
     game.shake = 8; game.slow = 0.35; game.stop = 0.12;
     text(135, 250, t.T.leader ? '용사 격파!' : '잭팟!', '#fff3a0', 22, 1.4);
     burst(t.x, t.y + 6, 30, 200);
-    SFX.jackpot();
+    R.fx.push({ k: 'goldflash', t: 0 });
+    for (let i = 0; i < 40; i++) R.coins.push({ x: Math.random() * W, y: -10 - Math.random() * 80, vx: 0, vy: 40 + Math.random() * 80, t: 0, v: 0, rain: true });
+    SFX.jackpot(); HAPTIC.jackpot();
   }
   R.fx.push({ k: 'poof', x: t.x, y: t.y, t: 0 });
   t.dead = true;
@@ -184,7 +194,7 @@ const strike = (x, y) => {
   }
   R.fx.push({ k: 'ring', x, y, t: 0, r: st.rad });
   for (let i = 0; i < 6; i++) R.fx.push({ k: 'dust', x, y, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 30, t: 0 });
-  if (cr) { game.stop = 0.06; game.shake = Math.max(game.shake, 4); text(x, y - 26, '치명타!', '#ff6b5a', 10, 0.6); SFX.crit(); }
+  if (cr) { game.stop = 0.05; game.shake = Math.max(game.shake, 4); text(x, y - 26, '치명타!', '#ff6b5a', 10, 0.6); SFX.crit(); HAPTIC.crit(); R.fx.push({ k: 'flash', t: 0 }); }
   else if (any) SFX.hit();
   else SFX.miss();
 };
@@ -261,6 +271,7 @@ const finish = () => {
   save.wallet += gain;
   persist();
   pass ? SFX.pass() : SFX.fail();
+  if (pass) HAPTIC.pass();
   onFinish({ pass, saved, bonus, round, gain, hoard: R.hoard, target: R.target, kills: R.kills, lost: R.lost, maxCombo: R.maxCombo, bossDown: R.boss && R.boss.leader && R.boss.leader.dead && R.boss.leader.hp <= 0 });
 };
 
@@ -434,7 +445,7 @@ export const update = dt => {
   const top = HY - moundH();
   R.coins.forEach(c => {
     c.t += dt;
-    if (c.t < 0.35) { c.vy += 260 * dt; c.x += c.vx * dt; c.y += c.vy * dt; }
+    if (c.t < (c.rain ? 0.9 : 0.35)) { c.vy += (c.rain ? 120 : 260) * dt; c.x += c.vx * dt; c.y += c.vy * dt; }
     else {
       c.v += dt * 5;
       const k = Math.min(1, c.v);
@@ -450,7 +461,8 @@ export const update = dt => {
   R.coins = R.coins.filter(c => !c.done);
 
   R.fx.forEach(f => { f.t += dt; if (f.k === 'dust') { f.x += f.vx * dt; f.y += f.vy * dt; } });
-  R.fx = R.fx.filter(f => f.t < (f.k === 'sweep' ? 0.4 : 0.35));
+  const LIFE = { sweep: 0.4, goldflash: 0.9, tierflash: 0.5, flash: 0.12, breath: 0.5, roar: 0.6 };
+  R.fx = R.fx.filter(f => f.t < (LIFE[f.k] || 0.35));
   R.tx.forEach(o => { o.t += dt; o.y -= dt * 22; });
   R.tx = R.tx.filter(o => o.t < o.life);
 

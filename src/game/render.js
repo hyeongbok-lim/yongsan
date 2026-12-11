@@ -79,6 +79,9 @@ const drawEvents = () => {
 
 const drawFx = f => {
   const k = f.t / 0.35;
+  if (f.k === 'goldflash') { const a = Math.max(0, 1 - f.t / 0.9); ctx.fillStyle = `rgba(255,210,63,${0.45 * a})`; ctx.fillRect(0, 0, W, H); return; }
+  if (f.k === 'tierflash') { const a = Math.max(0, 1 - f.t / 0.5); ctx.fillStyle = ['rgba(255,210,63,', 'rgba(255,243,160,', 'rgba(255,154,60,', 'rgba(255,90,60,'][f.tier] + (0.12 + 0.06 * f.tier) * a + ')'; ctx.fillRect(0, 0, W, H); return; }
+  if (f.k === 'flash') { ctx.fillStyle = `rgba(255,255,255,${0.18 * (1 - f.t / 0.12)})`; ctx.fillRect(0, 0, W, H); return; }
   if (f.k === 'ring') {
     ctx.strokeStyle = `rgba(255,220,140,${1 - k})`; ctx.lineWidth = 1; ctx.beginPath();
     const r = f.r * (0.6 + k * 0.6); ctx.ellipse(f.x, f.y, r, r / 1.3, 0, 0, 7); ctx.stroke();

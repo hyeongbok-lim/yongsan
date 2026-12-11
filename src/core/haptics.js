@@ -1,0 +1,26 @@
+// 진동: 앱(Capacitor)에서는 네이티브 Haptics 플러그인, 웹에서는 navigator.vibrate.
+// 기획: 진동은 치명타·잭팟·정산 통과에만 쓴다. 설정에서 끌 수 있게 save.haptics를 본다.
+import { save } from './save.js';
+
+const native = () => globalThis.Capacitor?.Plugins?.Haptics;
+let lastAt = 0;
+
+const run = (style, ms) => {
+  if (save.haptics === false) return;
+  const now = performance.now();
+  if (now - lastAt < 60) return; // 연속 치명타로 진동이 뭉개지지 않게
+  lastAt = now;
+  try {
+    const h = native();
+    if (h) {
+      if (style === 'success') h.notification({ type: 'SUCCESS' });
+      else h.impact({ style }); // 'LIGHT' | 'MEDIUM' | 'HEAVY'
+    } else if (navigator.vibrate) navigator.vibrate(ms);
+  } catch (e) { /* 진동 미지원 */ }
+};
+
+export const HAPTIC = {
+  crit: () => run('LIGHT', 15),
+  jackpot: () => run('HEAVY', [40, 30, 60]),
+  pass: () => run('success', [30, 40, 30]),
+};

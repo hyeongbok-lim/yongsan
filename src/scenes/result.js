@@ -2,8 +2,9 @@
 import { BALANCE as B } from '../config/balance.js';
 import { SKILLS, skillCost } from '../data/skills.js';
 import { save, lv } from '../core/save.js';
-import { gold } from '../core/format.js';
-import { show, on } from '../ui/overlay.js';
+import { gold, fmt } from '../core/format.js';
+import { SFX } from '../core/audio.js';
+import { show, on, $ } from '../ui/overlay.js';
 import { go } from './router.js';
 import { stats } from '../game/stats.js';
 
@@ -29,8 +30,13 @@ export const result = r => {
     <p class="sub">${sub}</p>
     <div class="rows">
       <div><span>라운드</span><b>${r.round}</b></div>
-      <div><span>보물산</span><b class="gold">${gold(r.hoard)}</b></div>
-      <div><span>용의 탐욕</span><b>${gold(r.target)}</b></div>
+    </div>
+    <div class="count">
+      <b id="cnt" class="gold">0G</b>
+      <div class="cbar"><i id="cfill"></i><s style="left:${Math.min(100, (r.target / Math.max(r.hoard, r.target)) * 100).toFixed(1)}%"></s></div>
+      <span class="sub">용의 탐욕 ${gold(r.target)}</span>
+    </div>
+    <div class="rows">
       <div><span>잡은 도둑</span><b>${r.kills}</b></div>
       ${r.maxCombo > 1 ? `<div><span>최고 콤보</span><b>${r.maxCombo}</b></div>` : ''}
       ${r.bossDown ? '<div><span>용사 파티</span><b class="gold">격파</b></div>' : ''}
@@ -41,5 +47,29 @@ export const result = r => {
     ${!r.pass ? `<p class="sub">목표까지 <b class="red">${shortPct}%</b> 부족했어요</p>` : ''}
     ${nextGoal()}
     <button class="btn" id="nx">용의 비늘 강화</button>`);
-  on('#nx', () => go(r.pass && r.round % B.round.relicEvery === 0 ? 'relics' : 'tree'));
+  on('#nx', () => { stop = true; go(r.pass && r.round % B.round.relicEvery === 0 ? 'relics' : 'tree'); });
+  countUp(r);
+};
+
+// 정산 카운트업: 금액이 빠르게 올라가고, 목표를 넘는 순간 포효
+let stop = false;
+const countUp = r => {
+  stop = false;
+  const el = $('#cnt'), bar = $('#cfill'), top = Math.max(r.hoard, r.target);
+  const dur = Math.min(1600, 600 + Math.log10(1 + r.hoard) * 150), t0 = performance.now();
+  let crossed = false, lastTick = 0;
+  const step = now => {
+    if (stop || !el.isConnected) return;
+    const k = Math.min(1, (now - t0) / dur), e = 1 - (1 - k) ** 3, v = r.hoard * e;
+    el.textContent = fmt(v) + 'G';
+    bar.style.width = `${(v / top) * 100}%`;
+    if (now - lastTick > 45 && k < 1) { lastTick = now; SFX.tick(e); }
+    if (!crossed && r.pass && v >= r.target) {
+      crossed = true; SFX.roar();
+      el.classList.add('hit'); bar.classList.add('hit');
+    }
+    if (k < 1) requestAnimationFrame(step);
+    else if (!r.pass) el.classList.add('miss');
+  };
+  requestAnimationFrame(step);
 };

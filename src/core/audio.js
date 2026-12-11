@@ -22,7 +22,15 @@ export const snd = (freq, dur, type = 'square', vol = 0.05, slide = 0) => {
 
 // 자주 쓰는 소리 묶음
 export const SFX = {
-  coin: combo => snd(1400 + Math.min(combo, 30) * 30, 0.05, 'square', 0.025),
+  // 동전: 두 겹(사각파 + 한 옥타브 위 삼각파), 콤보가 쌓일수록 음이 올라간다
+  coin: combo => {
+    const f = 1400 + Math.min(combo, 40) * 28 + (Math.random() - 0.5) * 60;
+    snd(f, 0.05, 'square', 0.022); snd(f * 2, 0.07, 'triangle', 0.012);
+  },
+  // 콤보 단계 돌파: 단계가 높을수록 음이 더 많이 쌓인다
+  comboTier: tier => { [523, 659, 784, 1047, 1319].slice(0, 2 + tier).forEach((f, i) => setTimeout(() => snd(f, 0.12, 'square', 0.05), i * 55)); },
+  tick: k => snd(700 + k * 900, 0.03, 'square', 0.02),
+  roar: () => { snd(90, 0.7, 'sawtooth', 0.09, 0.5); snd(140, 0.5, 'square', 0.04, 0.6); },
   hit: () => snd(180, 0.08, 'square', 0.05, 0.6),
   miss: () => snd(90, 0.05, 'triangle', 0.03),
   crit: () => snd(110, 0.18, 'sawtooth', 0.08, 0.5),

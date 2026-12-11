@@ -99,6 +99,6 @@ export const BALANCE = {
   // 꿈 보물(오프라인 수익): 시간당 = 최고 라운드 목표 × rateOfBest
   dream: { hours: 8, rateOfBest: 0.6, minMinutes: 5 },
 
-  combo: { window: 1.6, base: 0.03, perLv: 0.02, cap: 40 }, // cap: 배율에 반영되는 최대 콤보 수
+  combo: { window: 1.6, base: 0.03, perLv: 0.02, cap: 40, tiers: [10, 25, 50, 100] }, // cap: 배율에 반영되는 최대 콤보 수
   tail: { every: 7, push: 14 },
 };
