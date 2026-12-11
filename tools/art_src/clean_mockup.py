@@ -15,5 +15,7 @@ ui |= (im[..., 0] < 25) & (im[..., 1] < 25) & (im[..., 2] < 25)    # 검은 막�
 mask = (m > 0) & ui
 mask = cv2.dilate(mask.astype(np.uint8) * 255, np.ones((7, 7), np.uint8))
 mask[m == 0] = 0
-out = cv2.inpaint(im, mask, 9, cv2.INPAINT_TELEA)
+# '용사 47/47' 자리는 통째로 지우고 넓게 채운다(분홍 얼룩 방지)
+mask[236:308, 560:840] = 255
+out = cv2.inpaint(im, mask, 15, cv2.INPAINT_TELEA)
 cv2.imwrite(sys.argv[2], out)

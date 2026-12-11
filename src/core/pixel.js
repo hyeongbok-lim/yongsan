@@ -112,3 +112,15 @@ export const softOutline = (g, depth = -0.82) => {
 
 // 그리드 좌우 반전 복사
 export const flipX = g => { const o = grid(g.w, g.h); for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) o.d[y * g.w + (g.w - 1 - x)] = g.d[y * g.w + x]; return o; };
+
+// 용 그림과 결을 맞추는 마감: 왼쪽·위 가장자리에 동굴 보랏빛 림 라이트 + 단단한 어두운 외곽선
+export const LAIR_INK = '#120817', LAIR_RIM = '#b064b9';
+export const finish = (g, rim = 0.32) => {
+  const pts = [];
+  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+    const c = gget(g, x, y);
+    if (c && (!gget(g, x - 1, y) || !gget(g, x, y - 1))) pts.push([x, y, c]);
+  }
+  pts.forEach(([x, y, c]) => gset(g, x, y, mix(c, LAIR_RIM, rim)));
+  outline(g, LAIR_INK);
+};

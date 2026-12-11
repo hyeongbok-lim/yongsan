@@ -1,5 +1,5 @@
 // 보물산 (480px 기준): 작은 금화를 층층이 쌓고 보석·왕관·성배를 박는다. 높이별로 캐시.
-import { grid, gset, gget, toCanvas, hash, softOutline } from '../core/pixel.js';
+import { grid, gset, gget, toCanvas, hash, finish } from '../core/pixel.js';
 
 const cache = new Map();
 const GOLD = ['#7a4a08', '#a8700f', '#d89a1c', '#f5c232', '#ffe27a', '#fff6c8'];
@@ -47,7 +47,7 @@ export const hoardImage = h => {
     for (let j = 6; j < 10; j++) gset(g, tx, ty + j, GOLD[3]);
     for (let i = -3; i <= 3; i++) gset(g, tx + i, ty + 10, GOLD[2]);
   }
-  softOutline(g, -0.8);
+  finish(g, 0.12);
   const c = toCanvas(g);
   cache.set(h, c);
   return c;
