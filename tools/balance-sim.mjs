@@ -49,7 +49,7 @@ const playRound = () => {
   newRound(); last = null;
   let react = 0;
   while (!last) {
-    game.tm += DT; react -= DT;
+    game.tm += DT; react -= DT; playSec += DT;
     if (react <= 0 && game.mode === 'play') { aim(); react = REACT; }
     update(DT);
   }
@@ -58,23 +58,24 @@ const playRound = () => {
 
 const rows = {};
 const firstReach = {};
-let totalRounds = 0;
+let totalRounds = 0, playSec = 0;
+const mins = () => Math.round(playSec / 60);
 const reached = [];
 let treeDoneAt = null;
 resetSave();
 for (let run = 1; run <= RUNS; run++) {
   for (;;) {
-    const r = playRound(); totalRounds++;
+    const r = playRound(); totalRounds++; playSec += 5; // 정산·구매 화면 5초
     if (process.env.SIM_TRACE) console.log(run, r.round, r.pass ? 'PASS' : 'FAIL', 'hoard', r.hoard, 'target', r.target, 'kills', r.kills, 'combo', r.maxCombo);
     const row = rows[r.round] ??= { n: 0, pass: 0, ratio: 0, boss: 0 };
     row.n++; row.pass += r.pass; row.ratio += r.hoard / r.target; row.boss += r.bossDown ? 1 : 0;
-    if (r.pass && !firstReach[r.round + 1]) firstReach[r.round + 1] = { run, rounds: totalRounds, min: (totalRounds * 62 / 60).toFixed(0) };
+    if (r.pass && !firstReach[r.round + 1]) firstReach[r.round + 1] = { run, rounds: totalRounds, min: mins() };
     if (r.pass && r.round + 1 > MAXR) { save.round = 1; save.relics = []; break; }
     if (!r.pass && !r.saved) {
       reached.push(r.round);
       const lvSum = SKILLS.reduce((a, s) => a + lv(s.id), 0), lvMax = SKILLS.reduce((a, s) => a + s.max, 0);
-      if (process.env.SIM_RUNLOG) console.log(`도전 ${run}: ${r.round}R 도달, 누적 ${Math.round(totalRounds * 62 / 60)}분, 트리 ${Math.round(100 * lvSum / lvMax)}%`);
-      if (lvSum === lvMax && !treeDoneAt) treeDoneAt = { run, min: Math.round(totalRounds * 62 / 60) };
+      if (process.env.SIM_RUNLOG) console.log(`도전 ${run}: ${r.round}R 도달, 누적 ${mins()}분, 트리 ${Math.round(100 * lvSum / lvMax)}%`);
+      if (lvSum === lvMax && !treeDoneAt) treeDoneAt = { run, min: mins() };
       break;
     }
     if (!r.pass) { shop(); continue; }
@@ -87,7 +88,7 @@ for (let run = 1; run <= RUNS; run++) {
   shop();
 }
 
-console.log(`도전 ${RUNS}번, 총 ${totalRounds}라운드 (약 ${Math.round(totalRounds * 62 / 60)}분)`);
+console.log(`도전 ${RUNS}번, 총 ${totalRounds}라운드 (약 ${mins()}분)`);
 console.log('라운드 | 시도 | 통과율 | 평균 금화/목표 | 보스 격파');
 Object.entries(rows).forEach(([k, v]) => console.log(`${String(k).padStart(5)} | ${String(v.n).padStart(4)} | ${(100 * v.pass / v.n).toFixed(0).padStart(5)}% | ${(v.ratio / v.n).toFixed(2).padStart(6)} | ${B.boss && k % B.boss.every === 0 ? (100 * v.boss / v.n).toFixed(0) + '%' : ''}`));
 console.log('처음 도달(라운드: 도전번째, 누적 라운드, 분):', Object.entries(firstReach).map(([k, v]) => `${k}R:${v.run}/${v.rounds}/${v.min}분`).join('  '));

@@ -42,7 +42,7 @@ export const stats = () => {
     loot: (1 + s.loot) * (R('crown') ? 1.3 : 1) * (R('pact') ? 1.7 : 1),
     gold: (B.golden.chance + s.goldChance) * (1 + s.goldX) * (R('lucky') ? B.golden.luckyMul : 1),
     jackpotMul: (1 + s.jackpotMul) * (R('dream') ? 2 : 1),
-    dur: B.round.duration + s.dur + (R('glass') ? 10 : 0),
+    dur: B.round.duration + s.dur + (R('glass') ? 5 : 0),
     combo: B.combo.base + s.combo,
     comboWindow: B.combo.window + s.comboWindow + (R('rhythm') ? 1 : 0),
     comboCap: B.combo.cap + s.comboCap,

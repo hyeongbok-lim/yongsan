@@ -20,7 +20,8 @@ export const text = (x, y, s, c, z = 9, life = 0.9) => {
   if (game.R) game.R.tx.push({ x, y, s, c, z, life, t: 0 });
 };
 
-export const moundH = () => hoardHeight(game.R ? game.R.disp : 0);
+// 보물산 높이(판정 좌표 270 기준). 그림은 480 기준이라 환산한다.
+export const moundH = () => hoardHeight(game.R ? game.R.disp : 0) * (VIEW.W / 480);
 
 const planEvents = (r, dur) => {
   const ev = [], E = B.events;
@@ -108,8 +109,8 @@ export const comboMul = () => 1 + Math.min(game.R.combo, game.st.comboCap) * gam
 const goldMulNow = () => {
   const { R, st } = game;
   let m = R.goldMul;
-  if (st.dawn && R.t < 15) m *= 2;
-  if (st.dusk && R.dur - R.t < 15) m *= 2;
+  if (st.dawn && R.t < 8) m *= 2;
+  if (st.dusk && R.dur - R.t < 8) m *= 2;
   return m;
 };
 
@@ -143,7 +144,7 @@ const kill = (t, crit) => {
   if (lucky) text(t.x, t.y - 26, '횡재!', '#7dff8a', 10);
   if (t.T.jackpot || t.T.leader) {
     game.shake = 8; game.slow = 0.35; game.stop = 0.12;
-    text(135, 250, t.T.leader ? '용사 격파!' : '잭팟!', '#fff3a0', 22, 1.4);
+    text(135, 290, t.T.leader ? '용사 격파!' : '잭팟!', '#fff3a0', 22, 1.4);
     burst(t.x, t.y + 6, 30, 200);
     R.fx.push({ k: 'goldflash', t: 0 });
     for (let i = 0; i < 40; i++) R.coins.push({ x: Math.random() * W, y: -10 - Math.random() * 80, vx: 0, vy: 40 + Math.random() * 80, t: 0, v: 0, rain: true });

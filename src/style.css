@@ -20,8 +20,8 @@ body {
 
 /* 게임 화면: 안전 영역(노치·홈 인디케이터)을 뺀 공간 안에서 9:16 유지 */
 #wrap {
-  position: relative; aspect-ratio: 270 / 480;
-  height: min(calc(100dvh - var(--sat) - var(--sab)), calc((100vw - var(--sal) - var(--sar)) * 480 / 270));
+  position: relative; aspect-ratio: 480 / 854;
+  height: min(calc(100dvh - var(--sat) - var(--sab)), calc((100vw - var(--sal) - var(--sar)) * 854 / 480));
   box-shadow: 0 0 0 2px #2a1d44, 0 0 0 6px #120a20, 0 20px 60px #000; overflow: hidden; background: #0d0818;
 }
 #cv { width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; cursor: none; }

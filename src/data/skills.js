@@ -20,7 +20,7 @@ const pct = v => `${Math.round(v * 100)}%`;
 export const SKILLS = [
   // ── 심장: 시작·수면 ──
   { id: 'heart',  p: 'heart', n: '심장', full: '심장 비늘',   max: 5, x: 50, y: 52, from: [],          fx: { greed: 0.04 }, d: '용의 탐욕 목표를 낮춘다', e: l => `목표 -${pct(1 - 0.96 ** l)}` },
-  { id: 'sleep',  p: 'heart', n: '잠',   full: '깊은 잠',     max: 5, x: 50, y: 62, from: ['heart'],   fx: { dur: 4 }, d: '라운드 시간이 길어진다', e: l => `라운드 +${4 * l}초` },
+  { id: 'sleep',  p: 'heart', n: '잠',   full: '깊은 잠',     max: 5, x: 50, y: 62, from: ['heart'],   fx: { dur: 2 }, d: '라운드 시간이 길어진다', e: l => `라운드 +${2 * l}초` },
   { id: 'vigor',  p: 'heart', n: '맥박', full: '끈질긴 맥박', max: 5, x: 41, y: 57, from: ['heart'],   fx: { failKeep: 0.06 }, d: '분노해도 더 많은 금화를 지킨다', e: l => `분노 시 ${50 + 6 * l}% 보존` },
   { id: 'warmth', p: 'heart', n: '체온', full: '용의 체온',   max: 5, x: 59, y: 57, from: ['heart'],   fx: { startGold: 0.03 }, d: '라운드를 금화가 쌓인 채로 시작한다', e: l => `시작 금화 목표의 ${3 * l}%` },
   { id: 'calm',   p: 'heart', n: '고요', full: '고요한 숨',   max: 5, x: 41, y: 47, from: ['heart'],   fx: { slow: 0.04 }, d: '도둑이 느려진다', e: l => `도둑 이동 -${pct(1 - 0.96 ** l)}` },
@@ -44,7 +44,7 @@ export const SKILLS = [
   // ── 날개: 범위·속도 ──
   { id: 'range',  p: 'wing', n: '날개', full: '넓은 날개',     max: 5, x: 31, y: 45, from: ['calm'],  fx: { rad: 0.1 }, d: '내려찍는 범위', e: l => `범위 +${10 * l}%` },
   { id: 'range2', p: 'wing', n: '거대', full: '거대한 날개',   max: 5, x: 22, y: 40, from: ['range'], fx: { rad: 0.08 }, d: '내려찍는 범위', e: l => `범위 +${8 * l}%` },
-  { id: 'wingbeat',p:'wing', n: '역린', full: '역린: 날갯짓',  max: 1, big: true, x: 13, y: 33, from: ['range2'], fx: { wing: true }, d: '12초마다 도둑이 몰린 세 곳을 동시에 후려친다', e: l => (l ? '날갯짓 해금' : '-') },
+  { id: 'wingbeat',p:'wing', n: '역린', full: '역린: 날갯짓',  max: 1, big: true, x: 13, y: 33, from: ['range2'], fx: { wing: true }, d: '8초마다 도둑이 몰린 세 곳을 동시에 후려친다', e: l => (l ? '날갯짓 해금' : '-') },
   { id: 'storm',  p: 'wing', n: '폭풍', full: '폭풍 날개',     max: 3, x: 6, y: 24, from: ['wingbeat'], fx: { wingEvery: 0.12 }, d: '날갯짓이 더 자주', e: l => `주기 -${pct(1 - 0.88 ** l)}` },
   { id: 'gale',   p: 'wing', n: '돌풍', full: '돌풍',          max: 3, x: 16, y: 22, from: ['wingbeat'], fx: { wingDmg: 1 }, d: '날갯짓 피해', e: l => `날갯짓 피해 +${l}` },
   { id: 'wind',   p: 'wing', n: '바람', full: '바람의 장막',   max: 5, x: 71, y: 45, from: ['heart2'], fx: { slow: 0.04 }, d: '도둑이 느려진다', e: l => `도둑 이동 -${pct(1 - 0.96 ** l)}` },
@@ -80,19 +80,19 @@ export const SKILLS = [
 
   // ── 꼬리: 광역 ──
   { id: 'guard',  p: 'tail', n: '수호', full: '두꺼운 비늘',   max: 5, x: 59, y: 96, from: ['feast'], fx: { steal: 0.1 }, d: '도둑이 훔치는 양을 줄인다', e: l => `훔치는 양 -${pct(1 - 0.9 ** l)}` },
-  { id: 'tail',   p: 'tail', n: '역린', full: '역린: 꼬리치기', max: 1, big: true, x: 70, y: 97, from: ['guard'], fx: { tail: true }, d: '7초마다 모든 도둑을 후려친다', e: l => (l ? '꼬리치기 해금' : '-') },
+  { id: 'tail',   p: 'tail', n: '역린', full: '역린: 꼬리치기', max: 1, big: true, x: 70, y: 97, from: ['guard'], fx: { tail: true }, d: '5초마다 모든 도둑을 후려친다', e: l => (l ? '꼬리치기 해금' : '-') },
   { id: 'tailpow',p: 'tail', n: '근육', full: '꼬리 근육',     max: 5, x: 81, y: 94, from: ['tail'], fx: { tailDmg: 1 }, d: '꼬리치기 피해', e: l => `꼬리 피해 +${l}` },
   { id: 'tailspd',p: 'tail', n: '채찍', full: '채찍 꼬리',     max: 5, x: 89, y: 99, from: ['tailpow'], fx: { tailEvery: 0.08 }, d: '꼬리치기가 더 자주', e: l => `주기 -${pct(1 - 0.92 ** l)}` },
   { id: 'spike',  p: 'tail', n: '가시', full: '가시 꼬리',     max: 1, x: 95, y: 91, from: ['tailspd'], fx: { spike: true }, d: '꼬리치기에도 치명타가 터진다', e: l => (l ? '꼬리 치명타' : '-') },
   { id: 'thorn',  p: 'tail', n: '역가시',full: '역가시',        max: 3, x: 41, y: 96, from: ['feast'], fx: { thorn: 0.15 }, d: '도망친 도둑이 금화 일부를 흘린다', e: l => `도망 금화 ${15 * l}% 회수` },
-  { id: 'coil',   p: 'tail', n: '똬리', full: '똬리',          max: 1, x: 31, y: 98, from: ['thorn'], fx: { coil: true }, d: '마지막 10초 동안 공격 주기 -25%', e: l => (l ? '막판 몰아치기' : '-') },
+  { id: 'coil',   p: 'tail', n: '똬리', full: '똬리',          max: 1, x: 31, y: 98, from: ['thorn'], fx: { coil: true }, d: '마지막 6초 동안 공격 주기 -25%', e: l => (l ? '막판 몰아치기' : '-') },
 
   // ── 입: 특수 기술 ──
   { id: 'fang',   p: 'mouth', n: '독니', full: '독니',          max: 5, x: 50, y: 34, from: ['crit'], fx: { fang: 0.1 }, d: '치명타로 잡으면 금화 보너스', e: l => `치명타 처치 금화 +${10 * l}%` },
   { id: 'breath', p: 'mouth', n: '역린', full: '역린: 용의 숨결', max: 1, big: true, x: 50, y: 25, from: ['fang'], fx: { breath: true }, d: '처치할 때마다 숨결이 차고, 가득 차면 발톱 높이로 화염을 뿜는다', e: l => (l ? '숨결 해금' : '-') },
   { id: 'breathpow',p:'mouth',n: '화염', full: '화염 강화',     max: 3, x: 42, y: 17, from: ['breath'], fx: { breathMul: 0.5 }, d: '숨결 피해', e: l => `숨결 피해 +${50 * l}%` },
   { id: 'breathfill',p:'mouth',n:'불씨', full: '불씨',          max: 3, x: 58, y: 17, from: ['breath'], fx: { breathFill: 0.2 }, d: '숨결이 더 빨리 찬다', e: l => `충전 +${20 * l}%` },
-  { id: 'roar',   p: 'mouth', n: '포효', full: '포효',          max: 1, x: 50, y: 10, from: ['breathpow', 'breathfill'], fx: { roar: true }, d: '15초마다 모든 도둑을 1초 얼어붙게 한다', e: l => (l ? '포효 해금' : '-') },
+  { id: 'roar',   p: 'mouth', n: '포효', full: '포효',          max: 1, x: 50, y: 10, from: ['breathpow', 'breathfill'], fx: { roar: true }, d: '10초마다 모든 도둑을 1초 얼어붙게 한다', e: l => (l ? '포효 해금' : '-') },
   { id: 'roarlen',p: 'mouth', n: '울음', full: '울부짖음',      max: 2, x: 50, y: 2, from: ['roar'], fx: { roarLen: 0.5 }, d: '포효가 더 오래 얼린다', e: l => `정지 ${1 + 0.5 * l}초` },
 ];
 

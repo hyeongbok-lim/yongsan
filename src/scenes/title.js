@@ -7,7 +7,7 @@ import { go } from './router.js';
 import { claimDream } from '../game/dream.js';
 import { SFX } from '../core/audio.js';
 
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.5.0';
 
 export const title = () => {
   game.mode = 'idle'; game.R = null;

@@ -1,6 +1,6 @@
 // 밸런스 테이블: 게임의 모든 수치를 이 파일 한 곳에서 조정한다.
 // 기준점은 프로토타입(내부 해상도 270px) 수치. 바꾼 뒤에는 `npm run sim`으로 확인한다.
-// 3단계 기준(봇 시뮬레이션): 도전 1·2·3번째에 4·10·19라운드, 트리 완성까지 약 18번 도전(봇 6.6시간),
+// 기준(봇 시뮬레이션, 30초 라운드): 도전 1·2·3번째에 4·8·9라운드, 트리 완성까지 약 17번 도전(봇 약 4시간, 사람 약 1주),
 // 트리를 다 채우면 20~24라운드에서 정체 → 다음 용(계보)으로 넘어갈 때.
 
 export const VIEW = {
@@ -12,19 +12,22 @@ export const VIEW = {
   CLAW_MIN_Y: 240,   // 발톱이 올라갈 수 있는 가장 위쪽 y
 };
 
+// 화면(그림) 해상도: 판정 좌표(VIEW)를 RENDER.P배로 그린다
+export const RENDER = { W: 480, H: 854, P: 480 / 270 };
+
 export const BALANCE = {
   // 용의 탐욕(라운드 목표) = base × growth^(라운드-1) × early[라운드] × 심장 비늘 보정
   // early: 1~3라운드는 거의 실패하지 않게 낮춘다
-  target: { base: 110, growth: 1.85, early: [0.7, 0.8, 0.9] },
+  target: { base: 80, growth: 1.85, early: [0.7, 0.8, 0.9] },
 
   // 보스 라운드(용사 파티)
   boss: {
     every: 5,          // N라운드마다
-    spawnAt: 4,        // 라운드 시작 후 등장(초)
+    spawnAt: 2.5,      // 라운드 시작 후 등장(초)
     hpGrowth: 1.55,    // 보스 라운드마다 체력 배율
     lootGrowth: 1.5,
-    stabEvery: 3,      // 용사가 용 앞에서 찌르는 주기(초)
-    stabGauge: 3,      // 한 번 찌를 때 수면 게이지가 앞당겨지는 시간(초)
+    stabEvery: 2.5,    // 용사가 용 앞에서 찌르는 주기(초)
+    stabGauge: 2,      // 한 번 찌를 때 수면 게이지가 앞당겨지는 시간(초)
     stabY: 238,        // 이 높이까지 올라오면 용을 찌른다
     squires: 2,
     targetMul: 0.85,   // 보스 라운드는 목표를 조금 낮춘다
@@ -34,7 +37,7 @@ export const BALANCE = {
   // 라운드 중 이벤트
   events: {
     toss:  { from: 2, chance: 0.5, warn: 1.0 },          // 뒤척임: 한쪽을 불길로 쓸어 처치
-    talk:  { from: 3, chance: 0.45, dur: 6, speed: 1.6, goldMul: 2 }, // 잠꼬대: 게이지 빨라지는 대신 금화 2배
+    talk:  { from: 3, chance: 0.45, dur: 4, speed: 1.6, goldMul: 2 }, // 잠꼬대: 게이지 빨라지는 대신 금화 2배
   },
 
   // 땅굴·그림자 도둑 주기(초)
@@ -45,7 +48,7 @@ export const BALANCE = {
   firstThiefLootMul: 8,
 
   round: {
-    duration: 60,      // 초
+    duration: 30,      // 초 (60초는 길어서 30초로)
     failKeep: 0.5,     // 분노 시 받는 금화 비율
     relicEvery: 3,     // N라운드 통과마다 유물 선택
   },
@@ -76,22 +79,22 @@ export const BALANCE = {
   },
 
   spawn: {
-    base: 1.5,         // 침입 간격(초)
+    base: 1.0,         // 침입 간격(초)
     perRound: 0.9,     // 라운드마다 곱
-    min: 0.32,
+    min: 0.22,
     jitter: [0.6, 1.4],
   },
 
   golden: { chance: 0.01, perLv: 0.005, luckyMul: 2 },
   // 비늘 비용 = base × tierGrowth^깊이(심장에서 몇 칸) × (역린 bigMul) × levelGrowth^단계
-  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.05 },
+  skills: { base: 100, tierGrowth: 1.25, bigMul: 4, singleMul: 2.5, levelGrowth: 1.3, inflation: 1.1, inflationKnee: 60, lateInflation: 1.042 },
 
   // 특수 기술
   tech: {
-    wingEvery: 12, wingSpots: 3, wingDmgMul: 2,   // 날갯짓: 주기, 동시 타격 지점, 피해 배율(발톱 대비)
+    wingEvery: 8, wingSpots: 3, wingDmgMul: 2,   // 날갯짓: 주기, 동시 타격 지점, 피해 배율(발톱 대비)
     breathMax: 30, breathDmgMul: 3, breathBand: 14, // 숨결: 처치 30번에 1회, 발톱 피해 ×3, 위아래 폭(px)
-    roarEvery: 15, roarLen: 1,                    // 포효
-    coilLast: 10, coilMul: 0.75,                  // 똬리: 마지막 10초 주기 ×0.75
+    roarEvery: 10, roarLen: 1,                    // 포효
+    coilLast: 6, coilMul: 0.75,                  // 똬리: 마지막 10초 주기 ×0.75
     feastCombo: 25, feastMul: 1.25,
     splashDmg: 0.5, splashPerLv: 0.25,
   },
@@ -100,5 +103,5 @@ export const BALANCE = {
   dream: { hours: 8, rateOfBest: 0.6, minMinutes: 5 },
 
   combo: { window: 1.6, base: 0.03, perLv: 0.02, cap: 40, tiers: [10, 25, 50, 100] }, // cap: 배율에 반영되는 최대 콤보 수
-  tail: { every: 7, push: 14 },
+  tail: { every: 5, push: 14 },
 };
