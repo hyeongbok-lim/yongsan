@@ -95,7 +95,7 @@ const img = new Image();
 img.onload = () => {
   const base = {};
   for (const [name, r] of Object.entries(RECTS)) { base[name] = cut(img, r); frames(name, base[name]); }
-  for (const [name, make] of Object.entries(TEMP)) frames(name, make(base));
+  if (!atlas2) for (const [name, make] of Object.entries(TEMP)) frames(name, make(base));
   mobArt.ready = true;
   // 새 도둑 정식 도트가 들어오면 임시 그림을 덮어쓴다
   if (atlas2 && RECTS2) { const i2 = new Image(); i2.onload = () => { for (const [name, r] of Object.entries(RECTS2)) frames(name, cut(i2, r)); }; i2.src = atlas2; }
