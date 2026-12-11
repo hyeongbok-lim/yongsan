@@ -1,0 +1,136 @@
+// 그리기: 동굴 → 용 → 보물산 → 도둑 → 금화 → 효과 → 발톱 → 글자 → HUD 순서.
+import { VIEW } from '../config/balance.js';
+import { ctx, scale } from '../core/screen.js';
+import { fmt } from '../core/format.js';
+import { hash } from '../core/pixel.js';
+import { save } from '../core/save.js';
+import { CAVE } from '../art/cave.js';
+import { DRAGON_IMG } from '../art/dragon.js';
+import { spr } from '../art/sprites.js';
+import { hoardImage } from '../art/hoard.js';
+import { game } from './state.js';
+import { clawPos, moundH } from './round.js';
+
+const { W, H, HOARD_X: HX, HOARD_Y: HY } = VIEW;
+
+// 외곽선 있는 픽셀 글자
+const label = (s, x, y, c, z = 9, al = 'center', w = 700) => {
+  ctx.font = `${w} ${z}px Galmuri11,monospace`;
+  ctx.textAlign = al;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#0a0612';
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = c;
+  ctx.fillText(s, x, y);
+};
+
+const drawThief = t => {
+  const f = Math.floor(t.an) % 2, im = spr[t.T.spr + f + (t.fl > 0 ? 'W' : '')];
+  const w = im.width, hh = im.height, x = Math.round(t.x), y = Math.round(t.y);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(x - 5, y - 1, 10, 2);
+  ctx.save(); ctx.translate(x, y - hh);
+  if ((t.out ? -t.side : t.side) < 0) ctx.scale(-1, 1);
+  ctx.drawImage(im, (-w / 2) | 0, 0);
+  ctx.restore();
+  if (t.sh) ctx.drawImage(spr.shield, x + (t.side < 0 ? 3 : -11), y - 11);
+  if (t.carry) ctx.drawImage(spr.sack, x - 3, y - hh - 5);
+  if (t.T.jackpot && Math.floor(game.tm * 8) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 4, y - hh - 2, 1, 1); }
+  if (t.mhp > 1) {
+    ctx.fillStyle = '#000'; ctx.fillRect(x - 6, y - hh - 4, 12, 2);
+    ctx.fillStyle = '#e04858'; ctx.fillRect(x - 6, y - hh - 4, (12 * t.hp / t.mhp) | 0, 2);
+  }
+};
+
+const drawFx = f => {
+  const k = f.t / 0.35;
+  if (f.k === 'ring') {
+    ctx.strokeStyle = `rgba(255,220,140,${1 - k})`; ctx.lineWidth = 1; ctx.beginPath();
+    const r = f.r * (0.6 + k * 0.6); ctx.ellipse(f.x, f.y, r, r / 1.3, 0, 0, 7); ctx.stroke();
+  } else if (f.k === 'dust') {
+    ctx.fillStyle = `rgba(180,160,210,${1 - k})`; ctx.fillRect(f.x | 0, f.y | 0, 2, 2);
+  } else if (f.k === 'poof') {
+    ctx.fillStyle = `rgba(255,255,255,${1 - k})`;
+    for (let i = 0; i < 6; i++) { const a = i * 1.05; ctx.fillRect((f.x + Math.cos(a) * k * 14) | 0, (f.y - 6 + Math.sin(a) * k * 10) | 0, 2, 2); }
+  } else if (f.k === 'sweep') {
+    const x = (f.t / 0.4) * W * 1.4 - 40;
+    ctx.fillStyle = 'rgba(194,58,78,.35)'; ctx.fillRect(x - 30, 220, 30, H - 220);
+    ctx.fillStyle = 'rgba(255,180,190,.5)'; ctx.fillRect(x, 220, 3, H - 220);
+  }
+};
+
+// 발톱: 공중에 떠 있다가 주기 끝 18%에 내려찍는다. 직전엔 그림자가 진해지고 테두리가 붉어진다.
+const drawClaws = () => {
+  const { R, st, tm } = game;
+  for (let i = 0; i < st.claws; i++) {
+    const q = clawPos(i), pr = Math.max(0, R.ct[i]) / st.iv;
+    const lift = pr < 0.82 ? 18 + Math.sin(tm * 5 + i) * 2 : 18 * (1 - (pr - 0.82) / 0.18);
+    const x = Math.round(q.x), y = Math.round(q.y), sr = st.rad * (1.1 - pr * 0.3);
+    ctx.fillStyle = `rgba(0,0,0,${0.2 + pr * 0.35})`; ctx.beginPath(); ctx.ellipse(x, y, sr, sr / 1.3, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = pr > 0.82 ? 'rgba(255,90,80,.8)' : 'rgba(255,210,63,.25)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(x, y, st.rad, st.rad / 1.3, 0, 0, 7); ctx.stroke();
+    ctx.drawImage(spr.claw, x - 8, Math.round(y - 10 - lift));
+  }
+};
+
+const drawHud = () => {
+  const { R, st, tm } = game;
+  label(`라운드 ${save.round}`, 8, 16, '#ffd23f', 10, 'left');
+  label(`최고 ${save.best}`, 262, 16, '#9b8fb3', 8, 'right', 400);
+  // 수면 게이지
+  const g = Math.min(1, R.t / R.dur);
+  ctx.fillStyle = '#0a0612'; ctx.fillRect(8, 22, 254, 7);
+  ctx.fillStyle = g > 0.85 && Math.floor(tm * 6) % 2 ? '#e04858' : '#7a5cff'; ctx.fillRect(9, 23, (252 * g) | 0, 5);
+  ctx.fillStyle = '#b8a8ff'; ctx.fillRect(9, 23, (252 * g) | 0, 1);
+  label(`잠 ${Math.max(0, Math.ceil(R.dur - R.t))}초`, 135, 40, '#c9b8ff', 8, 'center', 400);
+  // 보물산 금액과 용의 탐욕
+  label(fmt(R.disp) + 'G', 135, 196, R.disp >= R.target ? '#fff3a0' : '#ffd23f', 20);
+  const pg = Math.min(1, R.disp / R.target);
+  ctx.fillStyle = '#0a0612'; ctx.fillRect(55, 203, 160, 6);
+  ctx.fillStyle = pg >= 1 ? '#7dff8a' : '#ffd23f'; ctx.fillRect(56, 204, (158 * pg) | 0, 4);
+  label(pg >= 1 ? '목표 달성 · 더 모으면 다 내 돈' : `용의 탐욕 ${fmt(R.target)}G`, 135, 221, pg >= 1 ? '#7dff8a' : '#d8c8a8', 8, 'center', 400);
+  if (R.combo > 1) {
+    label(`${R.combo} 콤보 ×${(1 + R.combo * st.combo).toFixed(2)}`, 262, 246,
+      R.combo >= 25 ? '#ff6b5a' : R.combo >= 10 ? '#fff3a0' : '#ffd23f', Math.min(14, 8 + R.combo / 5), 'right');
+  }
+};
+
+export const draw = () => {
+  const { R, tm, mode } = game;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  if (game.shake) ctx.translate((Math.random() - 0.5) * game.shake, (Math.random() - 0.5) * game.shake);
+
+  ctx.drawImage(CAVE, 0, 0);
+
+  // 용: 잠든 동안 숨쉬기, 깨어나면 눈을 뜬다
+  const waking = mode === 'wake', breath = waking ? 0 : Math.round(Math.sin(tm * 1.6) * 1.5);
+  ctx.drawImage(waking ? DRAGON_IMG.awake : DRAGON_IMG.sleep, 0, 30 + breath);
+  if (!waking) {
+    for (let i = 0; i < 3; i++) { const k = (tm * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - k; label('z', 170 + k * 30 + i * 4, 90 - k * 40, '#b8a8ff', 7 + k * 6, 'center', 400); }
+    ctx.globalAlpha = 1;
+  }
+
+  // 보물산과 반짝임
+  const h = moundH(), m = hoardImage(h);
+  ctx.drawImage(m, (HX - m.width / 2) | 0, HY - m.height + 2);
+  for (let i = 0; i < 3; i++) {
+    const k = (tm * 1.3 + i * 0.37) % 1;
+    if (k < 0.3) {
+      const x = HX - m.width / 2 + hash(i, Math.floor(tm * 1.3 + i * 0.37)) * m.width, y = HY - hash(Math.floor(tm), i) * h * 0.8;
+      ctx.fillStyle = '#fff'; ctx.fillRect(x | 0, y | 0, 1, 3); ctx.fillRect((x | 0) - 1, (y | 0) + 1, 3, 1);
+    }
+  }
+
+  if (R) {
+    R.th.slice().sort((a, b) => a.y - b.y).forEach(drawThief);
+    R.coins.forEach(c => ctx.drawImage(Math.floor((tm + c.vx) * 10) % 2 ? spr.coin : spr.coin2, (c.x - 2) | 0, (c.y - 2) | 0));
+    R.fx.forEach(drawFx);
+    if (mode === 'play') drawClaws();
+    R.tx.forEach(o => { ctx.globalAlpha = Math.min(1, (o.life - o.t) * 3); label(o.s, o.x, o.y, o.c, o.z); });
+    ctx.globalAlpha = 1;
+    drawHud();
+  }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  game.shake = Math.max(0, game.shake - 0.5);
+};

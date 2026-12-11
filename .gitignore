@@ -1,0 +1,29 @@
+# 빌드 결과물·의존성
+node_modules/
+dist/
+.vite/
+
+# 비밀 정보: 절대 커밋하지 않는다 (공개 저장소)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.keystore
+*.jks
+keystore.properties
+service-account*.json
+*-adminsdk-*.json
+*firebase-adminsdk*.json
+secrets/
+
+# 에디터·OS
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log

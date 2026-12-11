@@ -1,0 +1,69 @@
+/* VOICE 다크 판타지 아케이드, 손맛 우선
+   COLOUR 동굴 남보라 #0d0818, 금화 #ffd23f, 분노 #e04858
+   TYPE Galmuri 픽셀 폰트 */
+:root {
+  color-scheme: dark;
+  --bg: #07040d; --ink: #f3e9d2; --dim: #9b8fb3; --gold: #ffd23f; --gold2: #b8800f;
+  --red: #e04858; --panel: #140c22; --line: #3a2a55;
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; overscroll-behavior: none; }
+body {
+  margin: 0; background: radial-gradient(ellipse at 50% 30%, #1c1033, #07040d 70%); color: var(--ink);
+  font: 14px/1.5 'Galmuri11', 'Galmuri9', monospace; display: grid; place-items: center; overflow: hidden;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  padding: var(--sat) var(--sar) var(--sab) var(--sal);
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* 게임 화면: 안전 영역(노치·홈 인디케이터)을 뺀 공간 안에서 9:16 유지 */
+#wrap {
+  position: relative; aspect-ratio: 270 / 480;
+  height: min(calc(100dvh - var(--sat) - var(--sab)), calc((100vw - var(--sal) - var(--sar)) * 480 / 270));
+  box-shadow: 0 0 0 2px #2a1d44, 0 0 0 6px #120a20, 0 20px 60px #000; overflow: hidden; background: #0d0818;
+}
+#cv { width: 100%; height: 100%; display: block; image-rendering: pixelated; touch-action: none; cursor: none; }
+
+.ov { position: absolute; inset: 0; background: rgba(7,4,13,.95); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 18px 14px; text-align: center; gap: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.ov[hidden] { display: none; }
+.ov.top { justify-content: flex-start; }
+.btn { font: inherit; font-size: 16px; background: var(--gold); color: #2a1500; border: 0; box-shadow: inset 0 -4px 0 var(--gold2); padding: 12px 22px 14px; min-height: 44px; cursor: pointer; }
+.btn:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 var(--gold2); }
+.btn:focus-visible, .nd:focus-visible, .card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.btn.ghost { background: transparent; color: var(--dim); box-shadow: none; font-size: 13px; padding: 8px; }
+.btn[disabled] { background: #3a2a55; color: #8a7fa3; box-shadow: inset 0 -4px 0 #24183a; cursor: default; transform: none; }
+h1 { font-family: 'Galmuri14', 'Galmuri11', monospace; font-size: 46px; line-height: 1.05; margin: 0; color: var(--gold); text-shadow: 0 4px 0 #6b3d05, 0 0 24px rgba(255,210,63,.35); }
+h2 { font-family: 'Galmuri14', 'Galmuri11', monospace; font-size: 26px; line-height: 1.1; margin: 0; }
+.sub { color: var(--dim); font-size: 13px; margin: 0; }
+.gold { color: var(--gold); } .red { color: var(--red); }
+.rows { width: 100%; max-width: 260px; display: grid; gap: 4px; }
+.rows div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding: 4px 0; }
+.rows b { white-space: nowrap; }
+.cards { display: grid; gap: 8px; width: 100%; max-width: 270px; }
+.card { font: inherit; color: var(--ink); background: var(--panel); border: 2px solid var(--line); padding: 10px; text-align: left; cursor: pointer; min-height: 44px; }
+.card:hover { border-color: var(--gold); }
+.card b { display: block; color: var(--gold); }
+
+/* 스킬트리: 용의 비늘 */
+.tree { position: relative; width: 100%; max-width: 300px; aspect-ratio: 1 / 1.12; flex: none; }
+.tree svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nd { position: absolute; transform: translate(-50%, -50%); width: 15%; aspect-ratio: 1; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ink); }
+.nd i { position: absolute; inset: 12%; transform: rotate(45deg); background: #1a1030; border: 2px solid #3a2a55; }
+.nd.big i { inset: 4%; }
+.nd span { position: relative; font-size: 11px; line-height: 1; display: block; }
+.nd em { position: absolute; left: 50%; bottom: -14px; transform: translateX(-50%); font-style: normal; font-size: 10px; color: var(--dim); white-space: nowrap; }
+.nd.open i { border-color: var(--gold); }
+.nd.can i { animation: pulse 1s infinite; }
+.nd.own i { background: #6b4a0c; border-color: var(--gold); }
+.nd.max i { background: var(--gold); border-color: #fff3a0; }
+.nd.max span { color: #2a1500; }
+.nd.lock { opacity: .35; }
+.nd.sel i { outline: 2px solid #fff; outline-offset: 2px; }
+@keyframes pulse { 50% { box-shadow: 0 0 12px var(--gold); } }
+.det { width: 100%; max-width: 300px; background: var(--panel); border: 2px solid var(--line); padding: 10px; text-align: left; display: grid; gap: 6px; }
+.det p { margin: 0; font-size: 13px; color: var(--dim); }
+.det .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bar { display: flex; justify-content: space-between; width: 100%; max-width: 300px; align-items: baseline; }
+.ver { position: absolute; bottom: calc(6px + var(--sab) * 0); right: 8px; font-size: 10px; color: #4a3d63; }
