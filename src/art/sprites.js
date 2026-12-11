@@ -45,6 +45,7 @@ const GOB = {
   sha:  { skin: '#3a2550', cloth: '#1a0a1e', eye: '#ff3a5a', hood: '#2a1536' },
 };
 for (const [k, p] of Object.entries(GOB)) for (let f = 0; f < FRAMES; f++) add(k + f, goblin(p, f));
+for (let f = 0; f < FRAMES; f++) add('shd' + f, goblin(GOB.gob, f));
 
 // ── 쥐도둑 ──
 const rat = f => {

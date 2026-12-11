@@ -11,7 +11,7 @@
 export const THIEVES = {
   gob:    { name: '꼬마 고블린', hp: 1, sp: 22, loot: 8,   spr: 'gob',  from: 1, weight: 4 },
   rat:    { name: '쥐도둑',     hp: 1, sp: 40, loot: 6,   spr: 'rat',  from: 2, weight: 2, zig: true },
-  shield: { name: '방패 고블린', hp: 2, sp: 17, loot: 15,  spr: 'gob',  from: 3, weight: 2, shield: true },
+  shield: { name: '방패 고블린', hp: 2, sp: 17, loot: 15,  spr: 'shd',  from: 3, weight: 2, shield: true },
   burrow: { name: '땅굴 도둑',   hp: 2, sp: 26, loot: 14,  spr: 'bur',  from: 4, weight: 2, burrow: true },
   sack:   { name: '자루 도둑',   hp: 4, sp: 14, loot: 45,  spr: 'sac',  from: 6, weight: 1, steal: 3 },
   shadow: { name: '그림자 도둑', hp: 2, sp: 30, loot: 20,  spr: 'sha',  from: 8, weight: 2, shadow: true },

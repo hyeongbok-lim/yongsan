@@ -11,6 +11,7 @@ import { dragonImg } from '../art/dragon.js';
 import { lairFor, LAIR_EYES } from '../art/lair.js';
 import { currentDragon } from '../data/lineage.js';
 import { spr, FRAMES } from '../art/sprites.js';
+import { mobArt } from '../art/mobs.js';
 import { hoardImage, hoardHeight } from '../art/hoard.js';
 import { game } from './state.js';
 import { clawPos, comboMul, clawInterval } from './round.js';
@@ -46,16 +47,20 @@ const drawThief = t => {
     ctx.globalAlpha = 0.45;
   }
   if (t.T.shadow) ctx.globalAlpha = t.hidden ? (reveal ? 0.5 : 0.1 + 0.06 * Math.sin(game.tm * 9)) : 0.85;
-  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x - 9, y - 2, 18, 3); ctx.fillRect(x - 7, y - 3, 14, 1);
+  const sw = Math.round(w * 0.42);
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x - sw, y - 2, sw * 2, 3); ctx.fillRect(x - sw + 2, y - 3, sw * 2 - 4, 1);
   ctx.save(); ctx.translate(x, y - hh + 1);
-  if ((t.out ? -t.side : t.side) < 0) ctx.scale(-1, 1);
-  if (t.T.steal > 1) ctx.drawImage(spr.bigsack, -20, 2);
+  // 그림은 오른쪽을 본다 → 왼쪽으로 갈 때만 뒤집는다(들어올 땐 side 반대 방향, 도망칠 땐 side 방향)
+  const movingRight = t.T.boss ? t.gx >= t.x : t.out ? t.side > 0 : t.side < 0;
+  if (!movingRight) ctx.scale(-1, 1);
+  if (t.T.steal > 1 && !mobArt.ready) ctx.drawImage(spr.bigsack, -20, 2);
   if (t.stun > 0) ctx.globalAlpha *= 0.7;
   ctx.drawImage(im, (-w / 2) | 0, 0);
   ctx.restore();
   ctx.globalAlpha = 1;
   if (t.stun > 0) { ctx.fillStyle = '#a8d8ff'; ctx.fillRect(x - 6, y - hh - 4, 2, 2); ctx.fillRect(x + 4, y - hh - 6, 2, 2); }
-  if (t.sh) ctx.drawImage(spr.shield, x + (t.side < 0 ? 4 : -16), y - 20);
+  if (t.sh && !mobArt.ready) ctx.drawImage(spr.shield, x + (t.side < 0 ? 4 : -16), y - 20);
+  if (!t.sh && t.T.shield && mobArt.ready && Math.floor(game.tm * 4) % 2) { ctx.fillStyle = '#c0c8d8'; ctx.fillRect(x - 1, y - hh - 4, 3, 1); }
   if (t.carry) ctx.drawImage(spr.sack, x - 5, y - hh - 9);
   if (t.T.jackpot && Math.floor(game.tm * 8) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(x + 7, y - hh, 2, 2); ctx.fillRect(x - 9, y - hh + 8, 1, 1); }
   if (t.T.leader) { ctx.fillStyle = '#ffd23f'; ctx.fillRect(x - 3, y - hh - 6, 7, 2); ctx.fillRect(x - 3, y - hh - 8, 1, 2); ctx.fillRect(x, y - hh - 9, 1, 3); ctx.fillRect(x + 3, y - hh - 8, 1, 2); }
