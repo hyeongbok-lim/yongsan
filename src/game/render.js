@@ -188,9 +188,9 @@ export const draw = () => {
   ctx.fillStyle = D.tint; ctx.fillRect(0, 0, RENDER.W, RENDER.H);
   ctx.drawImage(dragonImg(D, waking), 0, 50 + breath);
   if (waking) {
-    for (const ex of [202, 278]) { const gr = ctx.createRadialGradient(ex, 178, 2, ex, 178, 34); gr.addColorStop(0, 'rgba(255,190,60,.45)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(ex - 34, 144, 68, 68); }
+    for (const ex of [205, 275]) { const gr = ctx.createRadialGradient(ex, 178, 2, ex, 178, 30); gr.addColorStop(0, 'rgba(255,190,60,.5)'); gr.addColorStop(1, 'rgba(255,120,20,0)'); ctx.fillStyle = gr; ctx.fillRect(ex - 30, 148, 60, 60); }
   } else {
-    for (let i = 0; i < 4; i++) { const k = (tm * 0.6 + i / 4) % 1; ctx.fillStyle = `rgba(160,140,190,${0.25 * (1 - k)})`; ctx.fillRect(224 + (i % 2) * 30 + Math.sin(k * 6 + i) * 4 | 0, 238 + breath + k * 18 | 0, 3, 2); }
+    for (let i = 0; i < 4; i++) { const k = (tm * 0.6 + i / 4) % 1; ctx.fillStyle = `rgba(160,140,190,${0.25 * (1 - k)})`; ctx.fillRect(226 + (i % 2) * 26 + Math.sin(k * 6 + i) * 4 | 0, 256 + breath + k * 18 | 0, 3, 2); }
     world();
     for (let i = 0; i < 3; i++) { const k = (tm * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - k; label('z', 170 + k * 30 + i * 4, 90 - k * 40, '#b8a8ff', 7 + k * 6, 'center', 400); }
     ctx.globalAlpha = 1;
