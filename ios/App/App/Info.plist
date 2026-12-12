@@ -50,6 +50,16 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- AdMob: 지금은 구글 테스트 앱 ID. 출시 전 실제 앱 ID로 바꾼다 -->
+	<!-- 구글 로그인 돌아오기용 주소(iOS 클라이언트 ID를 뒤집은 값) -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.140167722107-rdqnql9vdq5mq4sdp706haam037ue15l</string>
+			</array>
+		</dict>
+	</array>
 	<key>GADApplicationIdentifier</key>
 	<string>ca-app-pub-3940256099942544~1458002511</string>
 	<key>NSUserTrackingUsageDescription</key>

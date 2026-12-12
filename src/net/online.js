@@ -3,7 +3,7 @@
 import {
   onAuthStateChanged, signInAnonymously, GoogleAuthProvider, OAuthProvider, linkWithPopup, signInWithCredential,
   reauthenticateWithPopup, deleteUser, EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword,
-  sendPasswordResetEmail, signOut, reauthenticateWithCredential,
+  sendPasswordResetEmail, signOut, reauthenticateWithCredential, revokeAccessToken,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, Timestamp } from 'firebase/firestore';
 import { auth, db, isNative, platform } from './firebase.js';
@@ -77,16 +77,45 @@ export const initOnline = () => initP || (initP = new Promise(resolve => {
   onPersist(schedulePush);
 }));
 
-// 구글 계정 연동: 게스트 계정에 구글을 붙인다. 이미 다른 기록이 있는 구글 계정이면 그 계정으로 전환해 진행이 많은 쪽을 쓴다.
-const link = async provider => {
-  if (isNative()) throw new Error('native-pending'); // 앱에서는 8단계에서 네이티브 로그인으로 연결
+// 앱(iOS)의 네이티브 로그인 창: 구글·애플에서 받은 토큰으로 Firebase 자격 증명을 만든다
+const GOOGLE_IOS = '140167722107-rdqnql9vdq5mq4sdp706haam037ue15l.apps.googleusercontent.com';
+const GOOGLE_WEB = '140167722107-2g70pvopkv38fofsskiup8f7rmov5shh.apps.googleusercontent.com';
+let slReady = null;
+const social = async () => {
+  const { SocialLogin } = await import('@capgo/capacitor-social-login');
+  if (!slReady) slReady = SocialLogin.initialize({ google: { iOSClientId: GOOGLE_IOS, iOSServerClientId: GOOGLE_WEB, webClientId: GOOGLE_WEB }, apple: {} });
+  await slReady;
+  return SocialLogin;
+};
+const sha256 = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
+let lastAppleCode = '';
+const nativeCredential = async kind => {
+  const SL = await social();
+  if (kind === 'google') {
+    const r = await SL.login({ provider: 'google', options: { scopes: ['email', 'profile'] } });
+    if (!r.result?.idToken) throw { code: 'auth/cancelled-popup-request' };
+    return GoogleAuthProvider.credential(r.result.idToken);
+  }
+  // 애플: 원래 값(rawNonce)은 Firebase에, 해시한 값은 애플에 보낸다
+  const raw = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('');
+  const r = await SL.login({ provider: 'apple', options: { scopes: ['email', 'name'], nonce: await sha256(raw) } });
+  if (!r.result?.idToken) throw { code: 'auth/cancelled-popup-request' };
+  lastAppleCode = r.result.authorizationCode || r.result.accessToken?.token || '';
+  return new OAuthProvider('apple.com').credential({ idToken: r.result.idToken, rawNonce: raw });
+};
+
+// 구글·애플 연동: 지금 계정(게스트 등)에 붙여 기록을 이어 간다. 이미 다른 기록이 있는 계정이면 그 계정으로 전환해 진행이 많은 쪽을 쓴다.
+const link = async kind => {
+  const Cls = kind === 'apple' ? OAuthProvider : GoogleAuthProvider;
   try {
-    const r = await linkWithPopup(auth.currentUser, provider);
+    let r;
+    if (isNative()) r = await linkWithCredential(auth.currentUser, await nativeCredential(kind));
+    else { const p = kind === 'apple' ? new OAuthProvider('apple.com') : new GoogleAuthProvider(); if (kind === 'apple') p.addScope('email'); r = await linkWithPopup(auth.currentUser, p); }
     online.user = r.user; online.provider = providerOf(r.user);
     await setDoc(userRef(), payload(), { merge: true });
   } catch (e) {
     if (e.code === 'auth/credential-already-in-use' || e.code === 'auth/email-already-in-use') {
-      const cred = (provider.providerId === 'apple.com' ? OAuthProvider : GoogleAuthProvider).credentialFromError(e);
+      const cred = Cls.credentialFromError(e);
       if (!cred) throw e;
       const r = await signInWithCredential(auth, cred);
       online.user = r.user; online.provider = providerOf(r.user);
@@ -95,8 +124,8 @@ const link = async provider => {
   }
   emit();
 };
-export const linkGoogle = () => link(new GoogleAuthProvider());
-export const linkApple = () => { const p = new OAuthProvider('apple.com'); p.addScope('email'); return link(p); };
+export const linkGoogle = () => link('google');
+export const linkApple = () => link('apple');
 
 // 이메일: 게스트로 하던 기록을 그대로 새 계정에 붙여 가입
 export const signUpEmail = async (email, pw) => {
@@ -143,7 +172,7 @@ export const authError = e => ({
   'auth/popup-closed-by-user': '로그인을 취소했어요',
   'auth/cancelled-popup-request': '로그인을 취소했어요',
   'native-pending': '앱에서는 곧 지원돼요',
-}[e && (e.code || e.message)] || '잠시 뒤 다시 시도해 주세요');
+}[e && (e.code || e.message)] || (/cancel|1001|12501/i.test(String(e && (e.message || e.code))) ? '로그인을 취소했어요' : '잠시 뒤 다시 시도해 주세요'));
 
 export const setName = async name => {
   name = String(name).trim().slice(0, 16);
@@ -179,7 +208,12 @@ export const deleteAccount = async () => {
   try { await deleteUser(u); }
   catch (e) {
     if (e.code === 'auth/requires-recent-login' && providerOf(u) === 'email') throw e;
-    if (e.code === 'auth/requires-recent-login' && !isNative()) {
+    if (e.code === 'auth/requires-recent-login' && isNative()) {
+      const kind = providerOf(u);
+      await reauthenticateWithCredential(u, await nativeCredential(kind));
+      if (kind === 'apple' && lastAppleCode) await revokeAccessToken(auth, lastAppleCode).catch(() => {});
+      await deleteUser(u);
+    } else if (e.code === 'auth/requires-recent-login' && !isNative()) {
       await reauthenticateWithPopup(u, providerOf(u) === 'apple' ? new OAuthProvider('apple.com') : new GoogleAuthProvider());
       await deleteUser(u);
     } else throw e;

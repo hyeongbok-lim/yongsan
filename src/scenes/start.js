@@ -22,7 +22,8 @@ const choose = async () => {
     <div class="auth">
       <button class="btn" id="g">게스트로 시작</button>
       <button class="btn ghost" id="em">이메일로 계속</button>
-      ${native ? '' : '<button class="btn ghost" id="gg">Google로 계속</button>'}
+      ${native ? '<button class="btn apple" id="ap"> Apple로 계속</button>' : ''}
+      <button class="btn ghost" id="gg">Google로 계속</button>
       ${o.config.appleEnabled && !native ? '<button class="btn ghost" id="ap">Apple로 계속</button>' : ''}
       <p class="sub" id="msg">게스트 기록은 이 기기에만 저장돼요. 나중에 설정에서 계정을 연결할 수 있어요.</p>
       <p class="legal"><a href="./privacy.html" target="_blank">개인정보처리방침</a> · <a href="./terms.html" target="_blank">이용약관</a></p>

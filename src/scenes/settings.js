@@ -24,8 +24,9 @@ export const settings = () => {
     </div>
     ${o && o.provider === 'guest' && o.user ? `<p class="sub" style="max-width:250px">게스트 기록은 이 기기에만 묶여 있어요. 계정을 연결하면 기기를 바꿔도 이어서 할 수 있어요.</p>
       <button class="btn" id="em">이메일로 가입해 기록 지키기</button>
-      ${native ? '' : '<button class="btn ghost" id="g">구글 계정 연동</button>'}
-      ${o.config.appleEnabled ? '<button class="btn" id="a">Apple로 계속하기</button>' : ''}` : ''}
+      ${native ? '<button class="btn ghost" id="a">Apple 계정 연동</button>' : ''}
+      <button class="btn ghost" id="g">구글 계정 연동</button>
+      ${o.config.appleEnabled && !native ? '<button class="btn ghost" id="a">Apple 계정 연동</button>' : ''}` : ''}
     ${busy ? `<p class="sub">${esc(busy)}</p>` : ''}
     <div class="det">
       <div class="row"><span>닉네임 바꾸기</span></div>
