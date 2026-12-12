@@ -1,6 +1,8 @@
 // 광고: 앱에서는 AdMob(@capacitor-community/admob), 웹에서는 테스트용 가짜 광고 화면.
 // 개발 중에는 구글 공식 테스트 광고 ID만 쓴다. 실제 ID는 관리자 페이지의 '실제 광고 내보내기'를 켜야 쓰인다.
 import { save, persist } from './save.js';
+import { Capacitor } from '@capacitor/core';
+import { AdMob, RewardAdPluginEvents, BannerAdSize, BannerAdPosition, AdmobConsentStatus } from '@capacitor-community/admob';
 
 // 구글 공식 테스트 광고 단위 ID
 const TEST = {
@@ -13,8 +15,27 @@ const REAL = { ios: { rewarded: '', interstitial: '', banner: '' }, android: { r
 let cfg = { adsEnabled: true, realAds: false };
 export const setAdConfig = c => { cfg = { ...cfg, ...c }; };
 
-const plugin = () => globalThis.Capacitor?.Plugins?.AdMob;
-const plat = () => globalThis.Capacitor?.getPlatform?.() || 'web';
+const NATIVE = Capacitor.isNativePlatform();
+let ready = false;
+const plugin = () => (NATIVE && ready ? AdMob : null);
+const plat = () => Capacitor.getPlatform();
+
+// 앱 시작 시 한 번: 광고 SDK 준비 → (유럽 등) 동의 화면 → iOS 추적 허용 문구
+export const initAds = async () => {
+  if (!NATIVE || ready) return;
+  try {
+    await AdMob.initialize({ initializeForTesting: !cfg.realAds });
+    try {
+      const c = await AdMob.requestConsentInfo();
+      if (c.isConsentFormAvailable && c.status === AdmobConsentStatus.REQUIRED) await AdMob.showConsentForm();
+    } catch (e) { /* 동의 화면 실패해도 진행 */ }
+    if (plat() === 'ios') {
+      const t = await AdMob.trackingAuthorizationStatus();
+      if (t.status === 'notDetermined') await AdMob.requestTrackingAuthorization();
+    }
+    ready = true;
+  } catch (e) { ready = false; }
+};
 const unitId = kind => { const p = plat() === 'android' ? 'android' : 'ios'; return (cfg.realAds && REAL[p][kind]) || TEST[p][kind]; };
 const noAds = () => !!save.noAds; // 광고 제거 상품: 전면·배너만 제거, 보상형은 유지
 
@@ -34,11 +55,20 @@ export const showRewarded = async (label = '보상형 광고') => {
   if (!adsOn()) return false;
   const P = plugin();
   if (!P) return fakeAd(label);
+  // 보상은 '보상 받음' 이벤트가 왔을 때만, 광고가 닫힌 뒤에 준다
+  let got = false; const hs = [];
   try {
+    hs.push(await P.addListener(RewardAdPluginEvents.Rewarded, () => { got = true; }));
+    const closed = new Promise(res => {
+      P.addListener(RewardAdPluginEvents.Dismissed, res).then(h => hs.push(h));
+      P.addListener(RewardAdPluginEvents.FailedToShow, res).then(h => hs.push(h));
+    });
     await P.prepareRewardVideoAd({ adId: unitId('rewarded'), isTesting: !cfg.realAds });
-    const r = await P.showRewardVideoAd();
-    return !!r;
+    await P.showRewardVideoAd();
+    await closed;
+    return got;
   } catch (e) { return false; }
+  finally { hs.forEach(h => h.remove()); }
 };
 
 // 전면: 라운드 5번마다, 첫 플레이 7분 동안은 띄우지 않음
@@ -59,7 +89,7 @@ export const banner = async show => {
   const P = plugin();
   if (!P || !adsOn() || noAds()) return;
   try {
-    if (show) await P.showBanner({ adId: unitId('banner'), adSize: 'ADAPTIVE_BANNER', position: 'BOTTOM_CENTER', isTesting: !cfg.realAds });
+    if (show) await P.showBanner({ adId: unitId('banner'), adSize: BannerAdSize.ADAPTIVE_BANNER, position: BannerAdPosition.BOTTOM_CENTER, isTesting: !cfg.realAds });
     else await P.hideBanner();
   } catch (e) { /* 무시 */ }
 };

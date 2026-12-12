@@ -43,3 +43,17 @@ Firebase 웹 설정값은 공개돼도 되는 값이며, 접근 제어는 Firest
 ## 라이선스
 
 - 폰트: Galmuri (SIL Open Font License 1.1) — `src/assets/fonts/OFL.md`
+
+## 앱(iOS·Android)
+
+Capacitor 9로 웹 빌드(`dist`)를 앱에 넣는다. 앱 고유 ID `com.hyeongbok.yongsan`, Node 24 이상 필요.
+
+```
+npm install
+npm run ios       # 빌드 → iOS 프로젝트에 복사 → Xcode 열기
+npm run android   # 빌드 → Android 프로젝트에 복사 → Android Studio 열기
+```
+
+- AdMob 앱 ID는 지금 구글 테스트 ID(`ios/App/App/Info.plist`, `android/app/src/main/AndroidManifest.xml`). 출시 전 용산겜 전용 실제 ID로 교체.
+- 아이콘·시작 화면 원본은 `assets/`, 바꾼 뒤 `npx @capacitor/assets generate`.
+- 서명 인증서·키스토어·비밀번호는 절대 커밋하지 않는다(.gitignore로 막음).

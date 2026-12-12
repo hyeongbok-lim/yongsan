@@ -15,6 +15,7 @@ import { game } from './game/state.js';
 import { newRound, update, text, setOnFinish } from './game/round.js';
 import { draw, PAUSE_BTN } from './game/render.js';
 import { HAPTIC } from './core/haptics.js';
+import { initNative } from './core/native.js';
 import { register, go, onGo } from './scenes/router.js';
 import { title } from './scenes/title.js';
 import { result } from './scenes/result.js';
@@ -30,9 +31,9 @@ import { setAdConfig, banner } from './core/ads.js';
 import './game/meta.js';
 
 // 배경음악: 라운드는 긴박한 곡(보스 라운드는 보스 곡), 메뉴는 둥지 곡. 정산 화면은 짧은 팡파르 뒤 둥지 곡.
-let toTitle = 0;
+let toTitle = 0, scene = 'title';
 onGo(name => {
-  clearTimeout(toTitle);
+  clearTimeout(toTitle); scene = name;
   if (name === 'play') music(isBossRound(save.round) ? 'boss' : 'play');
   else if (name === 'result') toTitle = setTimeout(() => music('title'), 1600);
   else if (name !== 'blocked') music('title');
@@ -149,3 +150,13 @@ const boot = () => { accrueDream(); resize(); go('title'); requestAnimationFrame
 // 앱으로 돌아올 때도 꿈 보물 계산(메뉴 화면에 있을 때만 반영)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && game.mode === 'idle' && accrueDream() > 0 && !game.R) go('title'); });
 (document.fonts?.load ? Promise.all([document.fonts.load('12px Galmuri11'), document.fonts.load('700 12px Galmuri11')]).catch(() => {}) : Promise.resolve()).then(boot, boot);
+
+// 안드로이드 뒤로 단추: 라운드 중이면 일시정지, 일시정지 중이면 계속, 메뉴면 첫 화면, 첫 화면이면 앱 내리기
+initNative({
+  onBack: () => {
+    if (game.mode === 'play' && !game.paused) { pause(); return; }
+    if (game.paused) { document.getElementById('resume')?.click(); return; }
+    if (scene !== 'title' && scene !== 'result' && scene !== 'relics') { go('title'); return; }
+    return 'exit';
+  },
+});

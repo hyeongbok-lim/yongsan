@@ -1,0 +1,18 @@
+{
+  "appId": "com.hyeongbok.yongsan",
+  "appName": "용산겜",
+  "webDir": "dist",
+  "backgroundColor": "#0d0818",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 600, "launchAutoHide": true, "backgroundColor": "#0d0818", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": true, "style": "DARK", "backgroundColor": "#00000000" }
+  }
+}

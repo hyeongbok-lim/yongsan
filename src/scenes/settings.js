@@ -20,9 +20,9 @@ export const settings = () => {
       <div><span>계정</span><b>${esc(status)}</b></div>
       <div><span>닉네임</span><b>${esc(save.name)}</b></div>
     </div>
-    ${o && o.provider === 'guest' && o.user ? `<p class="sub" style="max-width:250px">게스트 기록은 이 기기에만 묶여 있어요. 계정을 연동하면 기기를 바꿔도 이어서 할 수 있어요.</p>
+    ${o && o.provider === 'guest' && o.user && !native ? `<p class="sub" style="max-width:250px">게스트 기록은 이 기기에만 묶여 있어요. 계정을 연동하면 기기를 바꿔도 이어서 할 수 있어요.</p>
       <button class="btn" id="g">구글 계정 연동</button>
-      ${o.config.appleEnabled || native ? '<button class="btn" id="a">Apple로 계속하기</button>' : ''}` : ''}
+      ${o.config.appleEnabled ? '<button class="btn" id="a">Apple로 계속하기</button>' : ''}` : ''}
     ${busy ? `<p class="sub">${esc(busy)}</p>` : ''}
     <div class="det">
       <div class="row"><span>닉네임 바꾸기</span></div>
