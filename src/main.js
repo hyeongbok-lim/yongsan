@@ -16,6 +16,7 @@ import { newRound, update, text, setOnFinish } from './game/round.js';
 import { draw, PAUSE_BTN } from './game/render.js';
 import { HAPTIC } from './core/haptics.js';
 import { initNative } from './core/native.js';
+import { drawBackdrop } from './core/backdrop.js';
 import { register, go, onGo } from './scenes/router.js';
 import { title } from './scenes/title.js';
 import { result } from './scenes/result.js';
@@ -34,6 +35,7 @@ import './game/meta.js';
 let toTitle = 0, scene = 'title';
 onGo(name => {
   clearTimeout(toTitle); scene = name;
+  if (name === 'title') requestAnimationFrame(drawBackdrop); // 혈통이 바뀌면 둥지 색도 바뀐다
   if (name === 'play') music(isBossRound(save.round) ? 'boss' : 'play');
   else if (name === 'result') toTitle = setTimeout(() => music('title'), 1600);
   else if (name !== 'blocked') music('title');

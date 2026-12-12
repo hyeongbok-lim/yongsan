@@ -8,7 +8,16 @@ const fresh = () => ({ v: VERSION, name: newName(), weekBest: {}, adminRev: 0, w
 const load = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY));
-    if (raw && typeof raw === 'object') { const s = { ...fresh(), ...raw, v: VERSION }; if (!s.name) s.name = newName(); return s; }
+    if (raw && typeof raw === 'object') {
+      const s = { ...fresh(), ...raw, v: VERSION }; if (!s.name) s.name = newName();
+      // 도둑 도감 이전 저장: 원래 있던 도둑 중 이미 지나온 라운드의 도둑은 만난 것으로 친다(새 도둑 소개가 옛 도둑에게 뜨지 않게)
+      if (!raw.seenThieves) {
+        const reach = Math.max(s.best || 0, s.round || 1), OLD = { gob: 1, rat: 2, shield: 3, burrow: 5, sack: 8, shadow: 12 };
+        s.seenThieves = {};
+        for (const [k, r] of Object.entries(OLD)) if (r <= reach) s.seenThieves[k] = 1;
+      }
+      return s;
+    }
   } catch (e) { /* 손상된 저장은 무시 */ }
   return fresh();
 };
