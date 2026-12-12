@@ -4,8 +4,8 @@ import Capacitor
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // 게임 소리: 무음 스위치를 따르고, 듣던 음악과 섞인다(음악 앱이 꺼지지 않음)
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        // 게임 소리: 무음 스위치를 켜도 나오고(playback), 듣던 음악과 섞인다(음악 앱이 꺼지지 않음). 설정에서 끄면 웹 쪽에서 ambient로 바꾼다.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         return true
     }

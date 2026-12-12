@@ -19,6 +19,7 @@ import { initNative } from './core/native.js';
 import { drawBackdrop } from './core/backdrop.js';
 import { register, go, onGo } from './scenes/router.js';
 import { title } from './scenes/title.js';
+import { start } from './scenes/start.js';
 import { result } from './scenes/result.js';
 import { relics } from './scenes/relics.js';
 import { tree } from './scenes/tree.js';
@@ -43,6 +44,7 @@ onGo(name => {
 
 // 장면
 register('title', title);
+register('start', start);
 register('result', result);
 register('relics', relics);
 register('tree', tree);
@@ -65,7 +67,7 @@ const startOnline = async () => {
     net.onOnline(o => {
       setAdConfig(o.config); setNotice(o.config.notice);
       if (o.config.webPlayBlocked && !globalThis.Capacitor?.isNativePlatform?.()) { game.mode = 'idle'; game.R = null; go('blocked'); return; }
-      if (o.reloaded && game.mode === 'idle' && !game.R) { o.reloaded = false; go('title'); } // 클라우드 기록을 받아왔으면 화면 갱신
+      if (o.reloaded && game.mode === 'idle' && !game.R && scene !== 'start') { o.reloaded = false; go('title'); } // 클라우드 기록을 받아왔으면 화면 갱신
     });
     await net.initOnline();
   } catch (e) { console.warn('온라인 기능 없이 진행', e); }
@@ -148,9 +150,9 @@ const loop = now => {
 // 개발 서버에서만 디버그용으로 노출
 if (import.meta.env.DEV) import('./game/round.js').then(m => { window.__yongsan = { game, save, spawn: m.debugSpawn }; });
 
-const boot = () => { accrueDream(); resize(); go('title'); requestAnimationFrame(loop); setTimeout(startOnline, 300); };
+const boot = () => { accrueDream(); resize(); go('start'); requestAnimationFrame(loop); setTimeout(startOnline, 300); };
 // 앱으로 돌아올 때도 꿈 보물 계산(메뉴 화면에 있을 때만 반영)
-document.addEventListener('visibilitychange', () => { if (!document.hidden && game.mode === 'idle' && accrueDream() > 0 && !game.R) go('title'); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && game.mode === 'idle' && accrueDream() > 0 && !game.R && scene !== 'start') go('title'); });
 (document.fonts?.load ? Promise.all([document.fonts.load('12px Galmuri11'), document.fonts.load('700 12px Galmuri11')]).catch(() => {}) : Promise.resolve()).then(boot, boot);
 
 // 안드로이드 뒤로 단추: 라운드 중이면 일시정지, 일시정지 중이면 계속, 메뉴면 첫 화면, 첫 화면이면 앱 내리기
@@ -158,7 +160,7 @@ initNative({
   onBack: () => {
     if (game.mode === 'play' && !game.paused) { pause(); return; }
     if (game.paused) { document.getElementById('resume')?.click(); return; }
-    if (scene !== 'title' && scene !== 'result' && scene !== 'relics') { go('title'); return; }
+    if (scene !== 'title' && scene !== 'start' && scene !== 'result' && scene !== 'relics') { go('title'); return; }
     return 'exit';
   },
 });

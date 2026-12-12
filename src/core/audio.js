@@ -313,11 +313,14 @@ export const hurry = on => { tempoMul = on ? 1.14 : 1; };
 let held = false;
 export const pauseAudio = on => { held = on; if (!AC) return; (on ? AC.suspend() : AC.resume()).catch(() => {}); };
 
-export const applyAudioPrefs = () => { if (E) E.mus.gain.value = save.bgm === false ? 0 : 0.6; };
+// 무음 모드에서도 소리(기본 켜짐): iOS 오디오 세션 종류를 playback으로. 끄면 무음 스위치를 따른다(ambient). 듣던 음악과는 섞인다.
+const setSession = () => { try { if (navigator.audioSession) navigator.audioSession.type = save.silentPlay === false ? 'ambient' : 'playback'; } catch (e) { /* 미지원 */ } };
+export const applyAudioPrefs = () => { setSession(); if (E) E.mus.gain.value = save.bgm === false ? 0 : 0.6; };
 
 export const unlock = () => {
   if (AC) { if (AC.state === 'suspended') AC.resume().catch(() => {}); return; }
   try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; return; }
+  setSession();
   E = makeEngine(AC, AC.destination);
   applyAudioPrefs();
   if (want) { const w = want; want = null; music(w); }

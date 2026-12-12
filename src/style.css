@@ -140,3 +140,26 @@ h2 { font-family: 'Galmuri14', 'Galmuri11', monospace; font-size: 26px; line-hei
 .clawpv img { height: 30px; image-rendering: pixelated; }
 .clawpv img.up { filter: drop-shadow(0 0 4px #ffd23f); }
 .clawpv small { font-size: 10px; color: #ffd23f; }
+
+/* 시작 화면: 잠든 용이 비치도록 투명한 레이어 */
+.ov.clear { background: linear-gradient(180deg, rgba(7,4,13,.15) 0%, rgba(7,4,13,0) 30%, rgba(7,4,13,.55) 62%, rgba(7,4,13,.92) 100%); justify-content: stretch; padding: 0; }
+.start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6%; padding: 0 18px 9%; }
+.start.tap { cursor: pointer; }
+.logo { text-align: center; filter: drop-shadow(0 4px 0 #120817) drop-shadow(0 0 18px rgba(255,140,40,.35)); animation: logoIn .9s cubic-bezier(.2,1.4,.4,1) both; }
+.logo h1 { font-size: clamp(46px, 15vw, 70px); line-height: 1; margin: 0; color: #ffe27a; letter-spacing: 3px;
+  text-shadow: 2px 0 0 #5a2008, -2px 0 0 #5a2008, 0 2px 0 #5a2008, 0 -2px 0 #5a2008, 2px 2px 0 #5a2008, -2px 2px 0 #5a2008, 2px -2px 0 #5a2008, -2px -2px 0 #5a2008, 0 5px 0 #c86a18, 0 7px 0 #5a2008, 0 10px 12px rgba(0,0,0,.6); }
+.logo p { margin: 14px 0 0; color: #f3d8a8; font-size: 15px; letter-spacing: 6px; text-shadow: 0 2px 0 #120817; }
+.logo.small h1 { font-size: 40px; }
+@keyframes logoIn { from { transform: translateY(-30px) scale(.8); opacity: 0; } }
+.auth { width: min(300px, 86%); display: flex; flex-direction: column; gap: 9px; align-items: stretch; text-align: center; }
+.auth .btn { width: 100%; }
+.auth .btn.ghost { border: 1px solid #6a5590; background: rgba(20,12,34,.75); color: var(--ink); }
+.auth input { width: 100%; padding: 11px 12px; font: inherit; font-size: 15px; color: var(--ink); background: rgba(10,6,18,.9); border: 1px solid var(--line); outline: none; -webkit-user-select: text; user-select: text; }
+.auth input:focus { border-color: var(--gold); }
+.auth .row2 { display: flex; gap: 8px; } .auth .row2 .btn { flex: 1; }
+.auth .btn.small { font-size: 12px; padding: 7px 8px; }
+.auth .legal { font-size: 10px; color: var(--dim); margin: 2px 0 0; } .auth .legal a { color: var(--dim); }
+.blink { font-size: 16px; color: #fff3a0; text-shadow: 0 2px 0 #120817; animation: blink 1.2s steps(2) infinite; margin: 0; }
+@keyframes blink { 50% { opacity: .25; } }
+.start .ver { position: absolute; right: 10px; bottom: 8px; }
+.red { color: var(--red); }

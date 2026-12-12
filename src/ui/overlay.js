@@ -1,8 +1,9 @@
 // 게임 화면 위에 얹는 메뉴 레이어.
 export const ov = document.getElementById('ov');
 
-export const show = (html, { top = false, fit = false } = {}) => {
+export const show = (html, { top = false, fit = false, cls = '' } = {}) => {
   ov.innerHTML = html;
+  ov.classList.toggle('clear', cls === 'clear');
   ov.classList.toggle('top', top);
   ov.classList.toggle('fit', fit);
   ov.hidden = false;

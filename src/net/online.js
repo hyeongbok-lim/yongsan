@@ -2,7 +2,8 @@
 // 게임 본체는 이 모듈 없이도 돌아간다(오프라인). main.js에서 부팅 뒤 동적으로 불러온다.
 import {
   onAuthStateChanged, signInAnonymously, GoogleAuthProvider, OAuthProvider, linkWithPopup, signInWithCredential,
-  reauthenticateWithPopup, deleteUser,
+  reauthenticateWithPopup, deleteUser, EmailAuthProvider, linkWithCredential, signInWithEmailAndPassword,
+  sendPasswordResetEmail, signOut, reauthenticateWithCredential,
 } from 'firebase/auth';
 import { doc, getDoc, setDoc, deleteDoc, collection, query, orderBy, limit, getDocs, Timestamp } from 'firebase/firestore';
 import { auth, db, isNative, platform } from './firebase.js';
@@ -17,7 +18,7 @@ const listeners = new Set();
 export const onOnline = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = () => listeners.forEach(f => { try { f(online); } catch (e) { /* 무시 */ } });
 
-const providerOf = u => (!u ? 'guest' : u.isAnonymous ? 'guest' : u.providerData.some(p => p.providerId === 'apple.com') ? 'apple' : 'google');
+const providerOf = u => (!u ? 'guest' : u.isAnonymous ? 'guest' : u.providerData.some(p => p.providerId === 'apple.com') ? 'apple' : u.providerData.some(p => p.providerId === 'google.com') ? 'google' : 'email');
 const progress = s => (s ? Object.values(s.sk || {}).reduce((a, v) => a + v, 0) * 1e6 + (s.best || 0) * 1e3 + Math.log10(1 + (s.wallet || 0)) : 0);
 
 export { weekId };
@@ -63,7 +64,8 @@ const loadConfig = async () => {
   try { const s = await getDoc(doc(db, 'config', 'app')); if (s.exists()) Object.assign(online.config, s.data()); } catch (e) { /* 오프라인 */ }
 };
 
-export const initOnline = () => new Promise(resolve => {
+let initP = null;
+export const initOnline = () => initP || (initP = new Promise(resolve => {
   loadConfig().then(emit);
   onAuthStateChanged(auth, async u => {
     if (!u) { try { await signInAnonymously(auth); } catch (e) { online.error = e.code || String(e); resolve(online); emit(); } return; }
@@ -73,7 +75,7 @@ export const initOnline = () => new Promise(resolve => {
     resolve(online); emit();
   });
   onPersist(schedulePush);
-});
+}));
 
 // 구글 계정 연동: 게스트 계정에 구글을 붙인다. 이미 다른 기록이 있는 구글 계정이면 그 계정으로 전환해 진행이 많은 쪽을 쓴다.
 const link = async provider => {
@@ -95,6 +97,53 @@ const link = async provider => {
 };
 export const linkGoogle = () => link(new GoogleAuthProvider());
 export const linkApple = () => { const p = new OAuthProvider('apple.com'); p.addScope('email'); return link(p); };
+
+// 이메일: 게스트로 하던 기록을 그대로 새 계정에 붙여 가입
+export const signUpEmail = async (email, pw) => {
+  const cred = EmailAuthProvider.credential(email.trim(), pw);
+  const u = auth.currentUser;
+  if (u && u.isAnonymous) {
+    const r = await linkWithCredential(u, cred);
+    online.user = r.user; online.provider = providerOf(r.user);
+    await setDoc(userRef(), payload(), { merge: true });
+  } else {
+    const { createUserWithEmailAndPassword } = await import('firebase/auth');
+    await createUserWithEmailAndPassword(auth, email.trim(), pw);
+  }
+  emit();
+};
+// 이메일 로그인: 그 계정의 기록과 이 기기 기록 중 진행이 많은 쪽을 쓴다
+export const signInEmail = async (email, pw) => {
+  const r = await signInWithEmailAndPassword(auth, email.trim(), pw);
+  online.user = r.user; online.provider = providerOf(r.user);
+  await sync(); emit();
+};
+export const resetPassword = email => sendPasswordResetEmail(auth, email.trim());
+// 로그아웃: 이 기기 기록을 비우고 새 게스트로 시작(계정 기록은 클라우드에 남는다)
+export const logOut = async () => {
+  clearTimeout(pushT);
+  if (online.user && !online.banned) await setDoc(userRef(), payload(), { merge: true }).catch(() => {});
+  await signOut(auth);
+  resetSave(); save.authChosen = ''; persist({ silent: true });
+  online.user = null; online.provider = 'guest';
+  emit();
+};
+// 로그인 오류를 한국어로
+export const authError = e => ({
+  'auth/invalid-email': '이메일 형식이 올바르지 않아요',
+  'auth/missing-password': '비밀번호를 입력해 주세요',
+  'auth/weak-password': '비밀번호는 6자 이상이어야 해요',
+  'auth/email-already-in-use': '이미 가입된 이메일이에요. 로그인해 주세요',
+  'auth/credential-already-in-use': '이미 다른 기록에 연결된 계정이에요',
+  'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요',
+  'auth/wrong-password': '이메일 또는 비밀번호가 맞지 않아요',
+  'auth/user-not-found': '가입되지 않은 이메일이에요',
+  'auth/too-many-requests': '시도가 너무 많아요. 잠시 뒤 다시 해 주세요',
+  'auth/network-request-failed': '인터넷 연결을 확인해 주세요',
+  'auth/popup-closed-by-user': '로그인을 취소했어요',
+  'auth/cancelled-popup-request': '로그인을 취소했어요',
+  'native-pending': '앱에서는 곧 지원돼요',
+}[e && (e.code || e.message)] || '잠시 뒤 다시 시도해 주세요');
 
 export const setName = async name => {
   name = String(name).trim().slice(0, 16);
@@ -129,6 +178,7 @@ export const deleteAccount = async () => {
   await deleteDoc(doc(db, 'users', u.uid)).catch(() => {});
   try { await deleteUser(u); }
   catch (e) {
+    if (e.code === 'auth/requires-recent-login' && providerOf(u) === 'email') throw e;
     if (e.code === 'auth/requires-recent-login' && !isNative()) {
       await reauthenticateWithPopup(u, providerOf(u) === 'apple' ? new OAuthProvider('apple.com') : new GoogleAuthProvider());
       await deleteUser(u);
@@ -138,3 +188,7 @@ export const deleteAccount = async () => {
   online.user = null; online.provider = 'guest';
   emit();
 };
+
+// 이메일 계정 삭제 전 비밀번호 확인
+export const reauthEmail = async pw => { const u = auth.currentUser; await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, pw)); };
+export const currentEmail = () => auth.currentUser?.email || '';
